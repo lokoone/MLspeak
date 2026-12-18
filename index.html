@@ -10,9 +10,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='28' height='16' rx='3' fill='%23E9E2F7'/%3E%3Cpath d='M22 8v16' stroke='%231B1830' stroke-width='1.6' stroke-dasharray='2 2'/%3E%3Ctext x='26.2' y='20.2' font-size='9' font-family='Arial' font-weight='700' fill='%231B1830' text-anchor='middle'%3E2%3C/text%3E%3C/svg%3E">
 <!--
   Sessão a dois
-  Tela, câmera e voz entre dois navegadores, P2P (WebRTC) usando o SDK do VDO.Ninja
+  Tela e câmera entre dois navegadores, P2P (WebRTC), usando o SDK do VDO.Ninja
   só para os dois se encontrarem. A sala e a senha ficam no final do link (#sala=...&senha=...),
   parte que o navegador nunca envia para servidor nenhum (nem para o GitHub).
+  Cada sala aceita duas pessoas.
 -->
 <style>
   :root {
@@ -20,7 +21,6 @@
     --sofa: #2A2545;
     --sofa-claro: #3B3463;
     --papel: #E9E2F7;
-    --papel-2: #D6CCEE;
     --texto: #EDE7F6;
     --texto-2: #A79FC4;
     --brilho: #8BD3E6;
@@ -37,41 +37,22 @@
   button:disabled { cursor: default; opacity: .55; }
   :focus-visible { outline: 2px solid var(--brilho); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---------- Entrada ---------- */
   #entrada { min-height: 100%; display: grid; place-items: center; padding: 40px 20px; }
-  .coluna { width: min(560px, 100%); }
-  h1 { font-family: var(--fonte-display); font-weight: 600; font-size: clamp(2.6rem, 7vw, 3.8rem); line-height: 1; letter-spacing: -.01em; margin: 0 0 12px; }
-  .sub { color: var(--texto-2); margin: 0 0 32px; max-width: 44ch; }
-  .nota { color: var(--texto-2); font-size: .92rem; margin: 12px 0 0; }
-  .rodape { color: var(--texto-2); font-size: .85rem; margin: 40px 0 0; max-width: 58ch; }
-  .erro { color: var(--alerta); margin: 16px 0 0; }
+  .coluna { width: min(420px, 100%); }
+  h1 { font-family: var(--fonte-display); font-weight: 600; font-size: clamp(2.6rem, 8vw, 3.6rem); line-height: 1; letter-spacing: -.01em; margin: 0 0 28px; }
+  #formEntrar { display: grid; gap: 14px; }
+  .campo { display: grid; gap: 6px; color: var(--texto-2); font-size: .95rem; }
+  .campo input, .campo select { background: var(--sofa); border: 1px solid var(--sofa-claro); border-radius: 10px; padding: 12px 14px; color: var(--texto); width: 100%; }
+  #nome { font-size: 1.15rem; }
+  .erro { color: var(--alerta); margin: 4px 0 0; }
 
   .botao-principal { background: var(--brilho); color: var(--noite); border: 0; border-radius: 10px; padding: 13px 22px; font-weight: 600; }
   .botao-principal:hover:not(:disabled) { background: #A6DFEE; }
-  .botao-escuro { background: var(--noite); color: var(--papel); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; }
   .botao-claro { background: var(--sofa); color: var(--texto); border: 1px solid var(--sofa-claro); border-radius: 8px; padding: 9px 16px; }
-  .botao-texto { background: none; border: 0; color: var(--texto-2); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; justify-self: start; }
-
-  /* O ingresso: o link secreto é o ingresso da sessão */
-  .ingresso { position: relative; display: grid; grid-template-columns: 1fr 104px; background: var(--papel); color: var(--noite); border-radius: 14px; }
-  .ingresso::before, .ingresso::after { content: ""; position: absolute; right: 104px; width: 22px; height: 22px; border-radius: 50%; background: var(--noite); transform: translateX(50%); }
-  .ingresso::before { top: -11px; }
-  .ingresso::after { bottom: -11px; }
-  .ingresso .corpo { padding: 22px 26px 24px; min-width: 0; }
-  .titulo-ingresso { font-family: var(--fonte-display); font-size: 1.05rem; margin: 0; color: #4A4370; }
-  .codigo { font-family: var(--fonte-display); font-weight: 600; font-size: clamp(1.5rem, 5vw, 2rem); letter-spacing: .05em; word-spacing: .25em; margin: 2px 0 10px; overflow-wrap: anywhere; }
-  .regra { margin: 0 0 16px; font-size: .95rem; color: #3A3460; max-width: 36ch; }
-  .canhoto { display: grid; align-content: center; justify-items: center; background: var(--papel-2); border-left: 2px dashed rgba(27, 24, 48, .32); border-radius: 0 14px 14px 0; }
-  .canhoto .dois { font-family: var(--fonte-display); font-weight: 700; font-size: 4.4rem; line-height: .9; }
-  .canhoto .lugares { font-size: .85rem; color: #4A4370; }
-
-  .campos { display: grid; gap: 16px; margin-top: 26px; }
-  .campo { display: grid; gap: 6px; color: var(--texto-2); font-size: .95rem; }
-  .campo input, .campo select { background: var(--sofa); border: 1px solid var(--sofa-claro); border-radius: 10px; padding: 11px 13px; color: var(--texto); width: 100%; }
-  .chaves { display: flex; gap: 22px; flex-wrap: wrap; }
-  .chave { display: flex; align-items: center; gap: 9px; }
-  .chave input { width: 18px; height: 18px; accent-color: var(--brilho); }
+  .nota { color: var(--texto-2); font-size: .92rem; margin: 12px 0 0; }
 
   /* ---------- Sala ---------- */
   #sala { position: fixed; inset: 0; background: #000; overflow: hidden; }
@@ -99,18 +80,13 @@
   .mini video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .mini.eu video { transform: scaleX(-1); }
   .mini .nome { position: absolute; left: 8px; bottom: 6px; font-size: .8rem; background: rgba(27, 24, 48, .75); padding: 1px 8px; border-radius: 6px; }
-  .mini .inicial { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--fonte-display); font-size: 2.4rem; color: var(--texto-2); }
 
   #barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 22px 14px 14px; background: linear-gradient(to top, rgba(27, 24, 48, .96) 55%, rgba(27, 24, 48, 0)); transition: opacity .25s, transform .25s; }
   .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--sofa); color: var(--texto); border: 1px solid transparent; border-radius: 10px; padding: 9px 13px; }
   .btn.icone { padding: 9px; }
-  .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .btn:hover:not(:disabled) { border-color: var(--sofa-claro); }
   .btn svg, .volume svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .btn .icone-off { display: none; }
-  .btn[aria-pressed="false"] { color: var(--alerta); }
-  .btn[aria-pressed="false"] .icone-on { display: none; }
-  .btn[aria-pressed="false"] .icone-off { display: inline; }
+  .btn.ligado { background: var(--papel); color: var(--noite); font-weight: 600; }
   .btn.destaque { background: var(--brilho); color: var(--noite); font-weight: 600; }
   .btn.destaque.ativo { background: var(--alerta); }
   .btn.sair { background: transparent; border-color: rgba(240, 138, 138, .5); color: var(--alerta); }
@@ -133,22 +109,19 @@
   .casos dd { margin: 0 0 10px; color: var(--texto-2); }
   .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
-  body.na-sala #avisos { top: 60px; }
   #avisos { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 20; width: max-content; max-width: calc(100% - 28px); pointer-events: none; }
+  body.na-sala #avisos { top: 60px; }
   .aviso { background: var(--papel); color: var(--noite); padding: 9px 15px; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .45); font-size: .95rem; }
   .aviso.atencao { background: var(--alerta); }
   .pip-fonte { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 
   @media (max-width: 760px) {
     .btn .rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .btn.destaque { padding: 9px; }
+    .btn.destaque, .btn.ligado, #btnCam { padding: 9px; }
     .volume input { width: 64px; }
     .mini { width: 150px; }
     .mini.eu { width: 104px; }
     .linha { grid-template-columns: 1fr; }
-    .ingresso { grid-template-columns: 1fr 78px; }
-    .ingresso::before, .ingresso::after { right: 78px; }
-    .canhoto .dois { font-size: 3.2rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
@@ -160,39 +133,13 @@
 <main id="entrada">
   <div class="coluna">
     <h1>Sessão a dois</h1>
-    <p class="sub">Tela, câmera e voz direto entre os dois navegadores, com criptografia de ponta a ponta.</p>
-
-    <section id="criar" hidden>
-      <button id="btnCriar" class="botao-principal" type="button">Criar sessão</button>
-      <p class="nota">Você recebe um link secreto para mandar para a outra pessoa.</p>
-    </section>
-
-    <section id="ingresso" hidden>
-      <div class="ingresso" role="group" aria-label="Ingresso da sessão">
-        <div class="corpo">
-          <p class="titulo-ingresso">Ingresso da sessão</p>
-          <p class="codigo" id="codigo"></p>
-          <p class="regra">Quem tiver este link entra. Mande só para quem vai assistir com você.</p>
-          <button id="btnCopiarEntrada" class="botao-escuro" type="button">Copiar link</button>
-        </div>
-        <div class="canhoto" aria-hidden="true"><span class="dois">2</span><span class="lugares">lugares</span></div>
-      </div>
-
-      <form id="formEntrar" class="campos">
-        <label class="campo">Seu nome
-          <input id="nome" type="text" maxlength="40" autocomplete="nickname" placeholder="Como a outra pessoa vai te ver">
-        </label>
-        <div class="chaves">
-          <label class="chave"><input id="querCam" type="checkbox" checked> Câmera</label>
-          <label class="chave"><input id="querMic" type="checkbox" checked> Microfone</label>
-        </div>
-        <button id="btnEntrar" class="botao-principal" type="submit">Entrar na sessão</button>
-        <button id="btnNova" class="botao-texto" type="button">Criar outra sessão</button>
-      </form>
-    </section>
-
-    <p id="erroEntrada" class="erro" role="alert" hidden></p>
-    <p class="rodape">A imagem e o som vão direto de um navegador para o outro (WebRTC). O servidor do VDO.Ninja só ajuda os dois a se encontrarem e recebe esses dados de conexão já criptografados com a senha do link.</p>
+    <form id="formEntrar">
+      <label class="campo">Seu nome
+        <input id="nome" type="text" maxlength="40" autocomplete="nickname" placeholder="Como a outra pessoa vai te ver" required>
+      </label>
+      <button id="btnEntrar" class="botao-principal" type="submit">Entrar</button>
+      <p id="erroEntrada" class="erro" role="alert" hidden></p>
+    </form>
   </div>
 </main>
 
@@ -214,31 +161,19 @@
     <div id="miniaturas"></div>
   </div>
 
-  <nav id="barra" aria-label="Controles da sessão">
-    <button id="btnMic" class="btn icone" type="button" aria-pressed="true" title="Ligar ou desligar o microfone">
-      <svg class="icone-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
-      <svg class="icone-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/></svg>
-      <span class="oculto">Microfone</span>
-    </button>
-    <button id="btnCam" class="btn icone" type="button" aria-pressed="true" title="Ligar ou desligar a câmera">
-      <svg class="icone-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg>
-      <svg class="icone-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3M3 4l18 16"/></svg>
-      <span class="oculto">Câmera</span>
+  <nav id="barra" aria-label="Controles da sala">
+    <button id="btnCam" class="btn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg>
+      <span class="rotulo" id="btnCamTexto">Ligar câmera</span>
     </button>
     <button id="btnTela" class="btn destaque" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
       <span class="rotulo" id="btnTelaTexto">Compartilhar tela</span>
     </button>
-    <span class="divisor" aria-hidden="true"></span>
     <label class="volume" id="grupoVolTela" title="Volume do som da tela" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>
       <span class="oculto">Volume do som da tela</span>
       <input id="volTela" type="range" min="0" max="1" step="0.05" value="1">
-    </label>
-    <label class="volume" title="Volume da voz">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>
-      <span class="oculto">Volume da voz</span>
-      <input id="volVoz" type="range" min="0" max="1" step="0.05" value="1">
     </label>
     <span class="divisor" aria-hidden="true"></span>
     <button id="btnFlutuar" class="btn icone" type="button" title="Câmera flutuante: fica por cima dos outros programas" hidden>
@@ -249,11 +184,11 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       <span class="oculto">Tela cheia</span>
     </button>
-    <button id="btnLink" class="btn icone" type="button" title="Copiar o link da sessão">
+    <button id="btnLink" class="btn icone" type="button" title="Copiar o link da sala">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
       <span class="oculto">Copiar link</span>
     </button>
-    <button id="btnSair" class="btn icone sair" type="button" title="Sair da sessão">
+    <button id="btnSair" class="btn icone sair" type="button" title="Sair da sala">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>
       <span class="oculto">Sair</span>
     </button>
@@ -265,9 +200,9 @@
     <h2 id="dlgTitulo">Compartilhar tela</h2>
     <dl class="casos">
       <dt>O vídeo está numa aba do Chrome</dt>
-      <dd>Escolha a aba. O som dela vai junto.</dd>
+      <dd>Escolha a aba. Só o som dela vai junto.</dd>
       <dt>O vídeo está em outro programa</dt>
-      <dd>VLC, aplicativo ou outro navegador: escolha a tela inteira e ligue o áudio do sistema. O som desta chamada fica de fora.</dd>
+      <dd>VLC, aplicativo ou outro navegador: escolha a tela inteira e ligue o áudio do sistema. Vai o som do computador, menos o do Chrome.</dd>
     </dl>
     <div class="linha">
       <label class="campo">Qualidade
@@ -284,7 +219,7 @@
         </select>
       </label>
     </div>
-    <p class="nota">Use fone de ouvido. Sem fone, seu microfone pega o som do filme e a outra pessoa ouve tudo duas vezes.</p>
+    <p class="nota">Se vocês estiverem conversando por outro programa (Discord, TeamSpeak), com a tela inteira a voz da outra pessoa também vai junto e ela ouve eco.</p>
     <p class="nota" id="avisoNavegador" hidden>Para mandar o som do computador, use o Google Chrome ou o Edge.</p>
     <div class="acoes">
       <button class="botao-claro" value="cancelar">Cancelar</button>
@@ -312,14 +247,13 @@
   };
   const KBPS_SOM_TELA = 192;  // som da tela em estéreo
   const KBPS_CAMERA = 600;    // a câmera é pequena, sobra banda para a tela
-  const KBPS_VOZ = 64;
   const APP = 'sessao-a-dois';
 
   // Só para testes na própria máquina: ?wss=ws://localhost:PORTA aponta para um servidor de encontro local.
   const ehLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const SERVIDOR_TESTE = ehLocal ? new URLSearchParams(location.search).get('wss') : null;
 
-  // ---------- Sorteio da sala e da senha ----------
+  // ---------- Sorteios ----------
   const ALFABETO = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   function aleatorio(n) {
     const limite = Math.floor(256 / ALFABETO.length) * ALFABETO.length;
@@ -331,12 +265,20 @@
     }
     return saida;
   }
+  const guardar = (k, v) => { try { localStorage.setItem('sessao.' + k, v); } catch (e) {} };
+  const lerGuardado = (k, padrao) => { try { const v = localStorage.getItem('sessao.' + k); return v === null ? padrao : v; } catch (e) { return padrao; } };
+
+  // Quem é esta pessoa (fica no navegador) e esta visita (muda a cada vez que a página abre)
+  let PESSOA = lerGuardado('pessoa', '');
+  if (!/^[A-Za-z0-9]{8}$/.test(PESSOA)) { PESSOA = aleatorio(8); guardar('pessoa', PESSOA); }
+  const DONO = PESSOA + aleatorio(4);
+
   function lerLink() {
     const h = new URLSearchParams(location.hash.slice(1));
     const limpar = (v) => (v || '').replace(/[^A-Za-z0-9]/g, '');
     return { sala: limpar(h.get('sala')), senha: limpar(h.get('senha')) };
   }
-  const linkDaSessao = () => `${location.origin}${location.pathname}#sala=${estado.sala}&senha=${estado.senha}`;
+  const linkDaSala = () => `${location.origin}${location.pathname}#sala=${estado.sala}&senha=${estado.senha}`;
 
   // ---------- Som da tela em estéreo e com taxa alta ----------
   // O Chrome negocia o Opus em mono por padrão. Aqui o SDP recebe stereo=1 e,
@@ -390,31 +332,42 @@
   })();
 
   // ---------- Estado ----------
+  // Transmissões desta visita: DONO_p (presença, só dados), DONO_camXXX (câmera), DONO_telaXXX (tela)
   const estado = {
     sala: '', senha: '', nome: '',
-    prefixo: aleatorio(8),       // identifica as transmissões desta aba
-    sdk: null,                   // câmera, voz e recepção do que a outra pessoa manda
-    sdkTela: null,               // só existe enquanto esta aba compartilha a tela
-    local: null, tela: null,
-    remotos: new Map(),          // streamID -> { id, tipo, dono, ms, uuid, conectado, audio }
-    nomes: new Map(),            // prefixo -> nome
-    conexoes: new Map(),         // uuid -> conexão de recepção
-    volTela: 1, volVoz: 1,
+    sdk: null,         // presença e recepção do que a outra pessoa manda
+    sdkCam: null,      // só existe com a câmera ligada
+    sdkTela: null,     // só existe enquanto compartilha a tela
+    cam: null, tela: null,
+    pronto: false,     // já anunciou presença na sala
+    listagem: [],      // transmissões vistas antes de estar pronto
+    parceiro: null,    // a outra pessoa aceita na sala
+    remotos: new Map(),        // streamID -> { id, tipo, dono, ms, uuid, conectado, audio }
+    nomes: new Map(),          // dono -> nome
+    pessoaDoUuid: new Map(),   // uuid da presença -> pessoa
+    conexoes: new Map(),       // uuid -> conexão de recepção
+    volTela: 1,
     conectadoAoServidor: false,
     assistindo: false,
   };
-  const guardar = (k, v) => { try { localStorage.setItem('sessao.' + k, v); } catch (e) {} };
-  const lerGuardado = (k, padrao) => { try { const v = localStorage.getItem('sessao.' + k); return v === null ? padrao : v; } catch (e) { return padrao; } };
 
   const tipoDoStream = (id) => {
     if (typeof id !== 'string') return null;
-    if (/^[A-Za-z0-9]+_cam$/.test(id)) return 'cam';
-    if (/^[A-Za-z0-9]+_tela[a-z0-9]+$/.test(id)) return 'tela';
+    if (/^[A-Za-z0-9]{12}_p$/.test(id)) return 'p';
+    if (/^[A-Za-z0-9]{12}_cam[a-z0-9]+$/.test(id)) return 'cam';
+    if (/^[A-Za-z0-9]{12}_tela[a-z0-9]+$/.test(id)) return 'tela';
     return null;
   };
   const donoDe = (id) => id.split('_')[0];
+  const pessoaDe = (id) => id.slice(0, 8);
   const nomeDe = (dono) => estado.nomes.get(dono) || 'A outra pessoa';
   const temVideo = (r) => r.ms.getVideoTracks().some((t) => t.readyState === 'live');
+  // A sala aceita duas pessoas: esta e a primeira outra que aparecer
+  function aceitar(pessoa) {
+    if (pessoa === PESSOA) return false;
+    if (!estado.parceiro) estado.parceiro = pessoa;
+    return estado.parceiro === pessoa;
+  }
 
   // ---------- Avisos ----------
   function aviso(texto, tipo) {
@@ -429,124 +382,128 @@
     $('#status').className = 'etiqueta' + (classe ? ' ' + classe : '');
   }
   async function copiarLink() {
-    const link = linkDaSessao();
+    const link = linkDaSala();
     try {
       await navigator.clipboard.writeText(link);
-      aviso('Link copiado. Mande só para quem vai assistir com você.');
+      aviso('Link copiado. Mande só para a outra pessoa.');
     } catch (e) {
-      window.prompt('Copie o link da sessão:', link);
+      window.prompt('Copie o link da sala:', link);
     }
   }
 
-  // ---------- Tela de entrada ----------
+  // ---------- Entrada ----------
   function iniciar() {
     if (typeof VDONinjaSDK === 'undefined') {
-      const erro = $('#erroEntrada');
-      erro.textContent = 'Não deu para carregar a biblioteca de conexão (VDO.Ninja). Confira a internet e recarregue a página.';
-      erro.hidden = false;
+      mostrarErroEntrada('Não deu para carregar a biblioteca de conexão (VDO.Ninja). Confira a internet e recarregue a página.');
+      $('#btnEntrar').disabled = true;
       return;
     }
     const { sala, senha } = lerLink();
-    if (sala.length >= 8 && senha.length >= 8) mostrarIngresso(sala, senha);
-    else { $('#criar').hidden = false; $('#ingresso').hidden = true; }
-  }
-  function criarSessao() {
-    const sala = aleatorio(12), senha = aleatorio(20);
-    history.replaceState(null, '', `${location.pathname}${location.search}#sala=${sala}&senha=${senha}`);
-    mostrarIngresso(sala, senha);
-  }
-  function mostrarIngresso(sala, senha) {
-    estado.sala = sala;
-    estado.senha = senha;
-    $('#codigo').textContent = sala.match(/.{1,4}/g).join(' ');
-    $('#criar').hidden = true;
-    $('#ingresso').hidden = false;
+    const temLink = sala.length >= 8 && senha.length >= 8;
+    estado.sala = temLink ? sala : '';
+    estado.senha = temLink ? senha : '';
+    $('#btnEntrar').textContent = temLink ? 'Entrar na sala' : 'Criar sala';
     $('#nome').value = lerGuardado('nome', '');
-    $('#querCam').checked = lerGuardado('cam', '1') === '1';
-    $('#querMic').checked = lerGuardado('mic', '1') === '1';
   }
-
-  async function pegarMidiaLocal(querCam, querMic) {
-    if (!querCam && !querMic) return null;
-    const video = querCam ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } : false;
-    const audio = querMic ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false;
-    try {
-      return await navigator.mediaDevices.getUserMedia({ video, audio });
-    } catch (erro) {
-      if (querCam && querMic) {
-        try {
-          const s = await navigator.mediaDevices.getUserMedia({ audio });
-          aviso('A câmera não abriu. Você entrou só com o microfone.', 'atencao');
-          return s;
-        } catch (e) { /* cai no aviso abaixo */ }
-      }
-      aviso('Câmera e microfone bloqueados ou ocupados. Libere no cadeado ao lado do endereço e recarregue.', 'atencao');
-      return null;
-    }
+  function mostrarErroEntrada(texto) {
+    const erro = $('#erroEntrada');
+    erro.textContent = texto;
+    erro.hidden = !texto;
   }
 
   function novoSdk() {
     const opcoes = { password: estado.senha, debug: false };
     if (SERVIDOR_TESTE) { opcoes.host = SERVIDOR_TESTE; opcoes.turnServers = false; }
-    return new VDONinjaSDK(opcoes);
+    const sdk = new VDONinjaSDK(opcoes);
+    vigiarVisitantes(sdk);
+    return sdk;
   }
 
   async function entrar(evento) {
     evento.preventDefault();
+    mostrarErroEntrada('');
     estado.nome = $('#nome').value.trim().slice(0, 40);
     guardar('nome', estado.nome);
-    const querCam = $('#querCam').checked, querMic = $('#querMic').checked;
-    guardar('cam', querCam ? '1' : '0');
-    guardar('mic', querMic ? '1' : '0');
+    let criou = false;
+    if (!estado.sala) {
+      estado.sala = aleatorio(12);
+      estado.senha = aleatorio(20);
+      history.replaceState(null, '', `${location.pathname}${location.search}#sala=${estado.sala}&senha=${estado.senha}`);
+      criou = true;
+    }
+    // Copia o link ainda dentro do clique (o navegador só deixa copiar logo após um clique)
+    const copiado = criou && navigator.clipboard ? navigator.clipboard.writeText(linkDaSala()).then(() => true, () => false) : Promise.resolve(false);
     $('#btnEntrar').disabled = true;
     $('#btnEntrar').textContent = 'Entrando...';
 
-    estado.local = await pegarMidiaLocal(querCam, querMic);
-    abrirSala();
-
     const sdk = novoSdk();
     estado.sdk = sdk;
+    estado.pronto = false;
+    estado.listagem = [];
     ouvir(sdk);
     try {
       await sdk.connect();
       await sdk.joinRoom({ room: estado.sala });
-      estado.conectadoAoServidor = true;
-      const id = estado.prefixo + '_cam';
-      const rotulo = estado.nome || 'Alguém';
-      if (estado.local && estado.local.getTracks().length) {
-        await sdk.publish(estado.local, { streamID: id, label: rotulo, media: { video: { maxBitrate: KBPS_CAMERA }, audio: { maxBitrate: KBPS_VOZ } } });
-      } else {
-        await sdk.announce({ streamID: id, label: rotulo });
+      await espera(150); // deixa a lista de quem já está na sala chegar
+      const outros = new Set(estado.listagem.filter((id) => tipoDoStream(id)).map(pessoaDe).filter((p) => p !== PESSOA));
+      if (outros.size >= 2) {
+        await sairDoServidor();
+        voltarParaEntrada('Esta sala já tem duas pessoas.');
+        return;
       }
+      await sdk.announce({ streamID: DONO + '_p', label: estado.nome || 'Alguém' });
+      estado.pronto = true;
+      estado.conectadoAoServidor = true;
+      abrirSala();
+      if (await copiado) aviso('Link da sala copiado. Mande para a outra pessoa.');
+      estado.listagem.forEach(talvezVer);
+      estado.listagem = [];
       render();
       atualizarStatus();
     } catch (erro) {
       console.error(erro);
-      mostrarStatus('Sem conexão com o servidor de encontro', 'erro');
-      $('#vazioTexto').textContent = 'Não deu para conectar.';
-      $('#vazioDetalhe').textContent = 'Confira a internet e recarregue a página.';
-      $('#vazioDetalhe').hidden = false;
+      await sairDoServidor();
+      voltarParaEntrada('Não deu para conectar. Confira a internet e tente de novo.');
     }
+  }
+
+  function voltarParaEntrada(mensagem) {
+    estado.remotos.forEach((r) => { if (r.audio) r.audio.remove(); });
+    estado.remotos.clear();
+    estado.parceiro = null;
+    estado.pronto = false;
+    estado.conectadoAoServidor = false;
+    document.body.classList.remove('na-sala');
+    $('#sala').hidden = true;
+    $('#entrada').hidden = false;
+    $('#btnEntrar').disabled = false;
+    iniciar();
+    mostrarErroEntrada(mensagem);
+  }
+
+  async function sairDoServidor() {
+    const lista = [estado.sdkTela, estado.sdkCam, estado.sdk];
+    estado.sdkTela = estado.sdkCam = estado.sdk = null;
+    [estado.tela, estado.cam].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
+    estado.tela = estado.cam = null;
+    idsTela.clear();
+    for (const sdk of lista) { if (sdk) { try { await sdk.disconnect(); } catch (e) {} } }
   }
 
   function abrirSala() {
     $('#entrada').hidden = true;
     $('#sala').hidden = false;
     document.body.classList.add('na-sala');
-    if ('ResizeObserver' in window) {
+    if ('ResizeObserver' in window && !abrirSala.observando) {
+      abrirSala.observando = true;
       new ResizeObserver(() => $('#sala').style.setProperty('--barra', $('#barra').offsetHeight + 'px')).observe($('#barra'));
     }
     $('#volTela').value = estado.volTela = Number(lerGuardado('volTela', '1'));
-    $('#volVoz').value = estado.volVoz = Number(lerGuardado('volVoz', '1'));
     $('#selQualidade').value = lerGuardado('qualidade', 'alta');
     $('#selModo').value = lerGuardado('modo', 'motion');
-    const audio = estado.local && estado.local.getAudioTracks()[0];
-    const video = estado.local && estado.local.getVideoTracks()[0];
-    $('#btnMic').disabled = !audio;
-    $('#btnMic').setAttribute('aria-pressed', String(!!audio));
-    $('#btnCam').disabled = !video;
-    $('#btnCam').setAttribute('aria-pressed', String(!!video));
-    $('#btnTela').hidden = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    const midia = navigator.mediaDevices || {};
+    $('#btnTela').hidden = !midia.getDisplayMedia;
+    $('#btnCam').hidden = !midia.getUserMedia;
     const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands && navigator.userAgentData.brands.some((b) => /Chromium/.test(b.brand)));
     $('#avisoNavegador').hidden = chromium;
     manterTelaAcesa();
@@ -555,18 +512,28 @@
   }
 
   // ---------- Eventos do SDK ----------
+  function anotarTransmissao(id, uuid) {
+    if (!tipoDoStream(id)) return;
+    if (uuid && tipoDoStream(id) === 'p') estado.pessoaDoUuid.set(uuid, pessoaDe(id));
+    if (estado.pronto) talvezVer(id);
+    else if (!estado.listagem.includes(id)) estado.listagem.push(id);
+  }
+
   function ouvir(sdk) {
     sdk.addEventListener('listing', (e) => {
       const d = e.detail || {};
-      if (d.streamID) talvezVer(d.streamID);
-      (d.list || []).forEach((item) => talvezVer(typeof item === 'string' ? item : item && item.streamID));
+      if (d.streamID) anotarTransmissao(d.streamID, d.uuid);
+      (d.list || []).forEach((item) => {
+        if (typeof item === 'string') anotarTransmissao(item);
+        else if (item) anotarTransmissao(item.streamID, item.UUID || item.uuid);
+      });
     });
-    sdk.addEventListener('videoaddedtoroom', (e) => talvezVer(e.detail && e.detail.streamID));
+    sdk.addEventListener('videoaddedtoroom', (e) => { const d = e.detail || {}; anotarTransmissao(d.streamID, d.uuid); });
     sdk.addEventListener('peerConnected', (e) => {
       const { uuid, connection } = e.detail || {};
       if (!connection || connection.type !== 'viewer') return;
       const r = estado.remotos.get(connection.streamID);
-      if (!r) return;
+      if (!r || !aceitar(pessoaDe(r.id))) return;
       r.uuid = uuid;
       r.conectado = true;
       estado.conexoes.set(uuid, connection);
@@ -576,21 +543,22 @@
     sdk.addEventListener('track', (e) => receberTrack(e.detail || {}));
     sdk.addEventListener('peerInfo', (e) => {
       const { streamID, info } = e.detail || {};
-      if (!tipoDoStream(streamID) || donoDe(streamID) === estado.prefixo || !info || !info.label) return;
-      const dono = donoDe(streamID);
-      const novo = !estado.nomes.has(dono);
-      estado.nomes.set(dono, String(info.label).slice(0, 40));
-      if (novo && tipoDoStream(streamID) === 'cam') aviso(`${nomeDe(dono)} entrou na sessão.`);
+      const r = estado.remotos.get(streamID);
+      if (!r || !info || !info.label) return;
+      estado.nomes.set(r.dono, String(info.label).slice(0, 40));
+      if (r.tipo === 'p' && !r.avisouEntrada) { r.avisouEntrada = true; aviso(`${nomeDe(r.dono)} entrou na sala.`); }
       render();
       atualizarStatus();
     });
     sdk.addEventListener('dataReceived', (e) => {
       const { data, streamID } = e.detail || {};
-      if (data && data.app === APP && data.tipo === 'tela-parou' && tipoDoStream(streamID) === 'tela') removerRemoto(streamID, true);
+      if (!data || data.app !== APP) return;
+      if (data.tipo === 'sala-cheia') { sairDoServidor().then(() => voltarParaEntrada('Esta sala já tem duas pessoas.')); return; }
+      if ((data.tipo === 'tela-parou' || data.tipo === 'cam-parou') && estado.remotos.has(streamID)) removerRemoto(streamID, true);
     });
     sdk.addEventListener('peerDisconnected', (e) => {
       const d = e.detail || {};
-      if (d.type === 'publisher') return; // é alguém deixando de receber o que esta aba manda
+      if (d.type === 'publisher') return; // é alguém deixando de receber o que esta pessoa manda
       desconectou(d, false);
     });
     sdk.addEventListener('userLeft', (e) => {
@@ -598,7 +566,7 @@
       desconectou({ uuid: d.UUID || d.uuid }, true);
     });
     sdk.addEventListener('disconnected', (e) => {
-      if (e.detail && e.detail.intentional) return;
+      if ((e.detail && e.detail.intentional) || estado.sdk !== sdk) return;
       estado.conectadoAoServidor = false;
       mostrarStatus('Conexão com o servidor de encontro caiu. Tentando de novo...', 'erro');
     });
@@ -606,11 +574,28 @@
     sdk.addEventListener('reconnectFailed', () => mostrarStatus('Sem conexão com o servidor de encontro. Recarregue a página.', 'erro'));
   }
 
+  // Quem tentar receber o que esta pessoa manda sem ser o parceiro é avisado de que a sala está cheia e desligado
+  function vigiarVisitantes(sdk) {
+    sdk.addEventListener('peerConnected', (e) => {
+      const { uuid, connection } = e.detail || {};
+      if (!connection || connection.type !== 'publisher') return;
+      setTimeout(() => {
+        const pessoa = estado.pessoaDoUuid.get(uuid);
+        if (!pessoa || !estado.parceiro || pessoa === estado.parceiro || pessoa === PESSOA) return;
+        try { sdk.sendData({ app: APP, tipo: 'sala-cheia' }, uuid); } catch (erro) {}
+        setTimeout(() => { try { connection.pc.close(); } catch (erro) {} }, 500);
+      }, 1500);
+    });
+  }
+
   function talvezVer(id) {
     const tipo = tipoDoStream(id);
-    if (!tipo || !estado.sdk || donoDe(id) === estado.prefixo || estado.remotos.has(id)) return;
+    if (!tipo || !estado.sdk || estado.remotos.has(id)) return;
+    const pessoa = pessoaDe(id);
+    if (pessoa === PESSOA || !aceitar(pessoa)) return; // a própria pessoa (outra aba/visita antiga) ou uma terceira pessoa
     estado.remotos.set(id, { id, tipo, dono: donoDe(id), ms: new MediaStream(), uuid: null, conectado: false, audio: null });
-    estado.sdk.view(id, { audio: true, video: true, label: estado.nome || 'Alguém' }).catch((erro) => {
+    const querMidia = tipo !== 'p';
+    estado.sdk.view(id, { audio: querMidia, video: querMidia, label: estado.nome || 'Alguém' }).catch((erro) => {
       console.warn('Não deu para receber', id, erro);
       estado.remotos.delete(id);
       render();
@@ -618,21 +603,15 @@
   }
 
   function receberTrack({ track, streamID, uuid }) {
-    const tipo = tipoDoStream(streamID);
-    if (!track || !tipo || donoDe(streamID) === estado.prefixo) return;
-    let r = estado.remotos.get(streamID);
-    if (!r) {
-      r = { id: streamID, tipo, dono: donoDe(streamID), ms: new MediaStream(), uuid: null, conectado: false, audio: null };
-      estado.remotos.set(streamID, r);
-    }
+    const r = estado.remotos.get(streamID);
+    if (!track || !r || !aceitar(pessoaDe(streamID))) return;
     if (uuid) r.uuid = uuid;
     r.conectado = true;
-    r.avisouSaida = false;
     for (const t of r.ms.getTracks()) if (t.kind === track.kind && t.id !== track.id) r.ms.removeTrack(t);
     if (!r.ms.getTrackById(track.id)) r.ms.addTrack(track);
     track.addEventListener('ended', () => { try { r.ms.removeTrack(track); } catch (e) {} render(); }, { once: true });
     if (track.kind === 'audio') ligarAudio(r);
-    if (tipo === 'tela' && track.kind === 'video' && !r.avisouTela) {
+    if (r.tipo === 'tela' && track.kind === 'video' && !r.avisouTela) {
       r.avisouTela = true;
       aviso(`${nomeDe(r.dono)} começou a compartilhar a tela.`);
     }
@@ -646,7 +625,7 @@
       $('#sons').appendChild(r.audio);
     }
     if (r.audio.srcObject !== r.ms) r.audio.srcObject = r.ms;
-    r.audio.volume = r.tipo === 'tela' ? estado.volTela : estado.volVoz;
+    r.audio.volume = estado.volTela;
     const p = r.audio.play();
     if (p) p.catch(() => { $('#ativarSom').hidden = false; });
   }
@@ -656,10 +635,11 @@
     if (r) {
       if (r.audio) { r.audio.srcObject = null; r.audio.remove(); }
       if (r.tipo === 'tela' && r.avisouTela) aviso(`${nomeDe(r.dono)} parou de compartilhar a tela.`);
-      if (r.tipo === 'cam' && r.conectado && !r.avisouSaida) aviso(`${nomeDe(r.dono)} saiu da sessão.`);
+      if (r.tipo === 'p' && r.conectado && !r.avisouSaida) aviso(`${nomeDe(r.dono)} saiu da sala.`);
       estado.remotos.delete(id);
     }
     if (pararDeReceber && estado.sdk) { try { estado.sdk.stopViewing(id); } catch (e) {} }
+    liberarVaga();
     render();
     atualizarStatus();
   }
@@ -668,17 +648,24 @@
     for (const r of [...estado.remotos.values()]) {
       const bate = streamID ? r.id === streamID : (uuid && r.uuid === uuid);
       if (!bate) continue;
-      if (r.tipo === 'tela' || saiuDaSala) {
+      if (r.tipo !== 'p' || saiuDaSala) {
         removerRemoto(r.id, true);
       } else {
-        if (r.conectado && !r.avisouSaida) { r.avisouSaida = true; aviso(`${nomeDe(r.dono)} saiu da sessão.`); }
+        if (r.conectado && !r.avisouSaida) { r.avisouSaida = true; aviso(`${nomeDe(r.dono)} saiu da sala.`); }
         r.conectado = false;
-        r.ms.getTracks().forEach((t) => r.ms.removeTrack(t));
       }
     }
     if (uuid) estado.conexoes.delete(uuid);
+    liberarVaga();
     render();
     atualizarStatus();
+  }
+
+  // Quando a outra pessoa não tem mais nada conectado, a vaga fica livre
+  function liberarVaga() {
+    if (!estado.parceiro) return;
+    const aindaAqui = [...estado.remotos.values()].some((r) => pessoaDe(r.id) === estado.parceiro && (r.conectado || r.ms.getTracks().length));
+    if (!aindaAqui) estado.parceiro = null;
   }
 
   // ---------- Desenho da sala ----------
@@ -687,9 +674,10 @@
   function render() {
     if ($('#sala').hidden) return;
     const remotos = [...estado.remotos.values()];
-    const cams = remotos.filter((r) => r.tipo === 'cam' && r.conectado);
+    const presenca = remotos.find((r) => r.tipo === 'p' && r.conectado) || null;
+    const cams = remotos.filter((r) => r.tipo === 'cam' && temVideo(r));
     const tela = telaAtiva();
-    const noPalco = tela || cams.find(temVideo) || null;
+    const noPalco = tela || cams[0] || null;
 
     const palco = $('#palcoVideo');
     const fonte = noPalco ? noPalco.ms : null;
@@ -698,29 +686,30 @@
     $('#palcoNome').hidden = !noPalco || noPalco.tipo !== 'cam';
     if (noPalco) $('#palcoNome').textContent = nomeDe(noPalco.dono);
 
-    const vazio = $('#vazio');
-    vazio.hidden = !!noPalco;
+    $('#vazio').hidden = !!noPalco;
     if (!noPalco) {
       const detalhe = $('#vazioDetalhe');
       if (!estado.conectadoAoServidor) {
-        if (!$('#status').classList.contains('erro')) { $('#vazioTexto').textContent = 'Conectando...'; detalhe.hidden = true; }
-        $('#btnCopiarVazio').hidden = true;
-      } else if (cams.length) {
-        $('#vazioTexto').textContent = `${nomeDe(cams[0].dono)} está na sessão sem câmera.`;
+        if (!$('#status').classList.contains('erro')) $('#vazioTexto').textContent = 'Conectando...';
         detalhe.hidden = true;
+        $('#btnCopiarVazio').hidden = true;
+      } else if (presenca) {
+        $('#vazioTexto').textContent = `${nomeDe(presenca.dono)} está na sala.`;
+        detalhe.textContent = 'Liguem a câmera ou compartilhem a tela.';
+        detalhe.hidden = false;
         $('#btnCopiarVazio').hidden = true;
       } else {
         $('#vazioTexto').textContent = 'Esperando a outra pessoa entrar.';
-        detalhe.textContent = 'Se ainda não mandou o link, copie e mande agora.';
+        detalhe.textContent = 'Copie o link e mande para a outra pessoa.';
         detalhe.hidden = false;
         $('#btnCopiarVazio').hidden = false;
       }
     }
 
-    // Miniaturas: câmeras que não estão no palco + a sua
+    // Miniaturas: câmera da outra pessoa quando a tela está no palco, e a sua
     const quero = [];
-    cams.filter((c) => c !== noPalco).forEach((c) => quero.push({ chave: c.id, ms: c.ms, nome: nomeDe(c.dono), eu: false, semVideo: !temVideo(c) }));
-    if (estado.local && estado.local.getVideoTracks().length) quero.push({ chave: 'eu', ms: estado.local, nome: 'Você', eu: true, semVideo: false });
+    cams.filter((c) => c !== noPalco).forEach((c) => quero.push({ chave: c.id, ms: c.ms, nome: nomeDe(c.dono), eu: false }));
+    if (estado.cam) quero.push({ chave: 'eu', ms: estado.cam, nome: 'Você', eu: true });
     const caixa = $('#miniaturas');
     const existentes = new Map([...caixa.children].map((n) => [n.dataset.chave, n]));
     quero.forEach((q, i) => {
@@ -731,14 +720,11 @@
         n.dataset.chave = q.chave;
         const v = document.createElement('video');
         v.autoplay = true; v.muted = true; v.playsInline = true;
-        const inicial = document.createElement('span'); inicial.className = 'inicial';
         const nome = document.createElement('span'); nome.className = 'nome';
-        n.append(v, inicial, nome);
+        n.append(v, nome);
       }
       const v = n.querySelector('video');
       if (v.srcObject !== q.ms) v.srcObject = q.ms;
-      v.hidden = q.semVideo;
-      n.querySelector('.inicial').textContent = q.semVideo ? q.nome.slice(0, 1).toUpperCase() : '';
       n.querySelector('.nome').textContent = q.nome;
       if (caixa.children[i] !== n) caixa.insertBefore(n, caixa.children[i] || null);
       existentes.delete(q.chave);
@@ -746,9 +732,12 @@
     existentes.forEach((n) => { const v = n.querySelector('video'); if (v) v.srcObject = null; n.remove(); });
 
     // Barra
+    const camLigada = !!estado.cam;
+    $('#btnCam').setAttribute('aria-pressed', String(camLigada));
+    $('#btnCam').classList.toggle('ligado', camLigada);
+    $('#btnCamTexto').textContent = camLigada ? 'Desligar câmera' : 'Ligar câmera';
     $('#grupoVolTela').hidden = !remotos.some((r) => r.tipo === 'tela');
-    const camRemota = cams.find(temVideo);
-    $('#btnFlutuar').hidden = !(document.pictureInPictureEnabled && (camRemota || document.pictureInPictureElement));
+    $('#btnFlutuar').hidden = !(document.pictureInPictureEnabled && (cams.length || document.pictureInPictureElement));
     const compartilhando = !!estado.sdkTela;
     $('#btnTela').classList.toggle('ativo', compartilhando);
     $('#btnTelaTexto').textContent = compartilhando ? 'Parar de compartilhar' : 'Compartilhar tela';
@@ -763,15 +752,14 @@
   // ---------- Status da conexão ----------
   async function atualizarStatus() {
     if (!estado.sdk || !estado.conectadoAoServidor) return;
-    const cams = [...estado.remotos.values()].filter((r) => r.tipo === 'cam' && r.conectado && r.uuid);
-    if (!cams.length) { mostrarStatus('Na sessão, esperando a outra pessoa', ''); return; }
-    const r = cams[0];
+    const presenca = [...estado.remotos.values()].find((r) => r.tipo === 'p' && r.conectado && r.uuid);
+    if (!presenca) { mostrarStatus('Na sala, esperando a outra pessoa', ''); return; }
     let rota = '';
     try {
-      const q = await estado.sdk.getPeerQuality(r.uuid);
+      const q = await estado.sdk.getPeerQuality(presenca.uuid);
       if (q) rota = q.relayed ? ', via relay (criptografado)' : ', direto (P2P)';
     } catch (e) { /* sem estatística ainda */ }
-    mostrarStatus(`Conectado com ${nomeDe(r.dono)}${rota}`, 'ok');
+    mostrarStatus(`Conectado com ${nomeDe(presenca.dono)}${rota}`, 'ok');
   }
   setInterval(atualizarStatus, 4000);
 
@@ -799,6 +787,53 @@
   }
   setInterval(atualizarQualidade, 2000);
 
+  // ---------- Câmera ----------
+  async function alternarCamera() {
+    if (estado.cam || estado.sdkCam) { await desligarCamera(); return; }
+    const botao = $('#btnCam');
+    botao.disabled = true;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } }, audio: false });
+    } catch (erro) {
+      botao.disabled = false;
+      aviso('A câmera não abriu. Libere no cadeado ao lado do endereço ou feche outro programa que esteja usando a câmera.', 'atencao');
+      return;
+    }
+    estado.cam = stream;
+    stream.getVideoTracks()[0].addEventListener('ended', () => desligarCamera(), { once: true });
+    botao.disabled = false;
+    render();
+    const sdk = novoSdk();
+    estado.sdkCam = sdk;
+    try {
+      await sdk.connect();
+      await sdk.joinRoom({ room: estado.sala });
+      if (estado.sdkCam !== sdk) return;
+      await sdk.publish(stream, {
+        streamID: `${DONO}_cam${Date.now().toString(36)}`,
+        label: estado.nome || 'Alguém',
+        media: { video: { maxBitrate: KBPS_CAMERA } },
+      });
+    } catch (erro) {
+      console.error(erro);
+      if (estado.sdkCam === sdk) { aviso('Não deu para enviar a câmera. Tente de novo.', 'atencao'); desligarCamera(); }
+    }
+  }
+
+  async function desligarCamera() {
+    const sdk = estado.sdkCam, stream = estado.cam;
+    estado.sdkCam = null;
+    estado.cam = null;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    render();
+    if (!sdk) return;
+    try { sdk.sendData({ app: APP, tipo: 'cam-parou' }); } catch (e) {}
+    await espera(300);
+    try { sdk.stopPublishing(); } catch (e) {}
+    try { await sdk.disconnect(); } catch (e) {}
+  }
+
   // ---------- Compartilhar a tela ----------
   function compartilharTela(chaveQualidade, modo) {
     const q = QUALIDADES[chaveQualidade] || QUALIDADES.alta;
@@ -807,7 +842,7 @@
       audio: {
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
         channelCount: 2, sampleRate: 48000,
-        restrictOwnAudio: true,            // tira do áudio do sistema o som desta chamada (Chrome 141+, Windows e Mac)
+        restrictOwnAudio: true,            // tira do áudio do sistema o som do Chrome (Chrome 141+, Windows e Mac)
         suppressLocalAudioPlayback: false,
       },
       systemAudio: 'include',
@@ -818,10 +853,7 @@
     };
     // getDisplayMedia precisa ser chamado direto no clique, antes de qualquer espera
     const pedido = navigator.mediaDevices.getDisplayMedia(opcoes).catch((erro) => {
-      if (erro && erro.name === 'TypeError') {
-        const simples = { video: opcoes.video, audio: opcoes.audio };
-        return navigator.mediaDevices.getDisplayMedia(simples);
-      }
+      if (erro && erro.name === 'TypeError') return navigator.mediaDevices.getDisplayMedia({ video: opcoes.video, audio: opcoes.audio });
       throw erro;
     });
     iniciarTela(pedido, q, modo);
@@ -854,7 +886,7 @@
       await sdk.joinRoom({ room: estado.sala });
       if (estado.sdkTela !== sdk) return;
       await sdk.publish(stream, {
-        streamID: `${estado.prefixo}_tela${Date.now().toString(36)}`,
+        streamID: `${DONO}_tela${Date.now().toString(36)}`,
         label: estado.nome || 'Alguém',
         media: { video: { maxBitrate: q.kbps }, audio: { maxBitrate: KBPS_SOM_TELA } },
       });
@@ -877,12 +909,12 @@
     } else if (superficie === 'browser') {
       texto = 'O som da aba vai junto.';
     } else if (som.getSettings && som.getSettings().restrictOwnAudio === true) {
-      texto = 'O som do computador vai junto, sem o som desta chamada.';
+      texto = 'O som do computador vai junto, menos o do Chrome.';
     } else if (superficie === 'window') {
       texto = 'O som da janela vai junto.';
     } else {
       ok = false;
-      texto = 'O Chrome não conseguiu tirar o som desta chamada do áudio. Atualize o Chrome; até lá a outra pessoa pode ouvir eco.';
+      texto = 'O som do computador vai junto, inclusive o desta página. Atualize o Chrome para tirar esse som.';
     }
     caixa.replaceChildren();
     const forte = document.createElement('strong');
@@ -906,17 +938,10 @@
   }
 
   // ---------- Controles ----------
-  function alternarLocal(tipo, botao) {
-    const t = estado.local && (tipo === 'mic' ? estado.local.getAudioTracks()[0] : estado.local.getVideoTracks()[0]);
-    if (!t) return;
-    t.enabled = !t.enabled;
-    botao.setAttribute('aria-pressed', String(t.enabled));
-  }
-
   async function flutuar() {
     if (document.pictureInPictureElement) { try { await document.exitPictureInPicture(); } catch (e) {} return; }
-    const cam = [...estado.remotos.values()].find((r) => r.tipo === 'cam' && r.conectado && temVideo(r));
-    if (!cam) { aviso('A câmera da outra pessoa ainda não chegou.'); return; }
+    const cam = [...estado.remotos.values()].find((r) => r.tipo === 'cam' && temVideo(r));
+    if (!cam) { aviso('A câmera da outra pessoa está desligada.'); return; }
     const v = $('#pipVideo');
     if (v.srcObject !== cam.ms) v.srcObject = cam.ms;
     try {
@@ -951,21 +976,15 @@
   }
 
   async function sair() {
-    await pararTela();
-    if (estado.local) estado.local.getTracks().forEach((t) => t.stop());
-    try { if (estado.sdk) await estado.sdk.disconnect(); } catch (e) {}
+    await sairDoServidor();
     location.reload();
   }
 
   // ---------- Ligações ----------
-  $('#btnCriar').addEventListener('click', criarSessao);
-  $('#btnNova').addEventListener('click', criarSessao);
-  $('#btnCopiarEntrada').addEventListener('click', copiarLink);
   $('#formEntrar').addEventListener('submit', entrar);
   $('#btnCopiarVazio').addEventListener('click', copiarLink);
   $('#btnLink').addEventListener('click', copiarLink);
-  $('#btnMic').addEventListener('click', (e) => alternarLocal('mic', e.currentTarget));
-  $('#btnCam').addEventListener('click', (e) => alternarLocal('cam', e.currentTarget));
+  $('#btnCam').addEventListener('click', alternarCamera);
   $('#btnTela').addEventListener('click', () => { if (estado.sdkTela) pararTela(); else $('#dlgTela').showModal(); });
   $('#formTela').addEventListener('submit', (e) => {
     if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -976,12 +995,7 @@
   $('#volTela').addEventListener('input', (e) => {
     estado.volTela = Number(e.target.value);
     guardar('volTela', e.target.value);
-    estado.remotos.forEach((r) => { if (r.tipo === 'tela' && r.audio) r.audio.volume = estado.volTela; });
-  });
-  $('#volVoz').addEventListener('input', (e) => {
-    estado.volVoz = Number(e.target.value);
-    guardar('volVoz', e.target.value);
-    estado.remotos.forEach((r) => { if (r.tipo === 'cam' && r.audio) r.audio.volume = estado.volVoz; });
+    estado.remotos.forEach((r) => { if (r.audio) r.audio.volume = estado.volTela; });
   });
   $('#btnFlutuar').addEventListener('click', flutuar);
   $('#pipVideo').addEventListener('leavepictureinpicture', render);
@@ -1001,8 +1015,7 @@
   document.addEventListener('fullscreenchange', acordar);
   addEventListener('hashchange', () => { if ($('#sala').hidden) iniciar(); });
   addEventListener('pagehide', () => {
-    try { if (estado.sdkTela) estado.sdkTela.disconnect(); } catch (e) {}
-    try { if (estado.sdk) estado.sdk.disconnect(); } catch (e) {}
+    [estado.sdkTela, estado.sdkCam, estado.sdk].forEach((sdk) => { try { if (sdk) sdk.disconnect(); } catch (e) {} });
   });
 
   iniciar();
