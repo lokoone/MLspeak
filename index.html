@@ -618,17 +618,45 @@
     render();
   }
 
-  function ligarAudio(r) {
+  // O som toca num elemento próprio, só com a faixa de áudio. Quando chega uma faixa nova
+  // (a conexão renegociou), o elemento é religado nela em vez de reaproveitar a antiga.
+  function ligarAudio(r, forcar) {
+    const faixa = r.ms.getAudioTracks().filter((t) => t.readyState === 'live').pop();
+    if (!faixa) return;
     if (!r.audio) {
       r.audio = document.createElement('audio');
       r.audio.autoplay = true;
       $('#sons').appendChild(r.audio);
     }
-    if (r.audio.srcObject !== r.ms) r.audio.srcObject = r.ms;
+    const atual = r.audio.srcObject && r.audio.srcObject.getAudioTracks()[0];
+    if (forcar || atual !== faixa) {
+      r.audio.srcObject = null;
+      r.audio.srcObject = new MediaStream([faixa]);
+    }
     r.audio.volume = estado.volTela;
+    tocarAudio(r);
+  }
+  function tocarAudio(r) {
     const p = r.audio.play();
     if (p) p.catch(() => { $('#ativarSom').hidden = false; });
   }
+  // Religa todos os sons: usado quando a saída de som muda (fone, monitor que apagou)
+  // ou quando a pessoa volta depois de um tempo com a página escondida.
+  function religarSons() {
+    estado.remotos.forEach((r) => { if (r.audio) ligarAudio(r, true); });
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', () => {
+      if (!$('#sala').hidden) setTimeout(religarSons, 800);
+    });
+  }
+  // Vigia: se algum som ficou pausado com a faixa ainda viva, volta a tocar
+  setInterval(() => {
+    if ($('#sala').hidden || !$('#ativarSom').hidden) return;
+    estado.remotos.forEach((r) => {
+      if (r.audio && r.audio.paused && r.ms.getAudioTracks().some((t) => t.readyState === 'live')) ligarAudio(r, true);
+    });
+  }, 5000);
 
   function removerRemoto(id, pararDeReceber) {
     const r = estado.remotos.get(id);
@@ -957,11 +985,22 @@
     try {
       if ('wakeLock' in navigator && document.visibilityState === 'visible' && !travaTela) {
         travaTela = await navigator.wakeLock.request('screen');
-        travaTela.addEventListener('release', () => { travaTela = null; });
+        travaTela.addEventListener('release', () => {
+          travaTela = null;
+          // o sistema pode soltar a trava sozinho; pede de novo se a página ainda está à vista
+          setTimeout(() => { if (!$('#sala').hidden && document.visibilityState === 'visible') manterTelaAcesa(); }, 1000);
+        });
       }
     } catch (e) { /* sem trava, tudo bem */ }
   }
-  document.addEventListener('visibilitychange', () => { if (!$('#sala').hidden) manterTelaAcesa(); });
+  let escondidaDesde = 0;
+  document.addEventListener('visibilitychange', () => {
+    if ($('#sala').hidden) return;
+    if (document.visibilityState === 'hidden') { escondidaDesde = Date.now(); return; }
+    manterTelaAcesa();
+    if (escondidaDesde && Date.now() - escondidaDesde > 60000) religarSons();
+    escondidaDesde = 0;
+  });
 
   let timerOcioso = null, mouseNaBarra = false;
   function acordar() {
@@ -1006,7 +1045,7 @@
   });
   $('#ativarSom').addEventListener('click', () => {
     $('#ativarSom').hidden = true;
-    estado.remotos.forEach((r) => { if (r.audio) r.audio.play().catch(() => { $('#ativarSom').hidden = false; }); });
+    religarSons();
   });
   $('#btnSair').addEventListener('click', sair);
   $('#barra').addEventListener('mouseenter', () => { mouseNaBarra = true; });
