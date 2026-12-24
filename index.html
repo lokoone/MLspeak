@@ -14,6 +14,7 @@
   só para os dois se encontrarem. A sala e a senha ficam no final do link (#sala=...&senha=...),
   parte que o navegador nunca envia para servidor nenhum (nem para o GitHub).
   Cada sala aceita duas pessoas.
+  Se a internet cair, a página refaz as conexões sozinha até voltar, sem pedir para compartilhar de novo.
 -->
 <style>
   :root {
@@ -57,12 +58,18 @@
   /* ---------- Sala ---------- */
   #sala { position: fixed; inset: 0; background: #000; overflow: hidden; }
   #palco { position: absolute; inset: 0; }
-  #palcoVideo { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+  #palcoVideo { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; transition: opacity .25s; }
+  #palcoVideo.parado, .mini.parado video { opacity: .4; transition-delay: 1s; }
   #palcoNome { position: absolute; left: 16px; bottom: calc(var(--barra, 72px) + 10px); margin: 0; font-size: .9rem; background: rgba(27, 24, 48, .72); padding: 2px 10px; border-radius: 6px; transition: bottom .25s; }
   #vazio { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; background: var(--noite); }
   #vazioTexto { margin: 0; font-family: var(--fonte-display); font-size: clamp(1.4rem, 4vw, 2rem); max-width: 26ch; }
   #vazioDetalhe { margin: 0; color: var(--texto-2); max-width: 46ch; }
   #ativarSom { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
+  /* Só aparece se a queda durar mais de 1 segundo */
+  #reconectando { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 12px; background: rgba(27, 24, 48, .88); font-size: 1.05rem; z-index: 2; animation: surgir .25s 1s both; }
+  .giro { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); border-top-color: var(--brilho); animation: girar 1s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @keyframes surgir { from { opacity: 0; } }
 
   #topo { position: absolute; left: 14px; right: 14px; top: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; pointer-events: none; transition: opacity .25s; }
   .etiqueta { margin: 0; font-size: .85rem; background: rgba(27, 24, 48, .78); padding: 4px 11px; border-radius: 8px; }
@@ -81,24 +88,40 @@
   .mini.eu video { transform: scaleX(-1); }
   .mini .nome { position: absolute; left: 8px; bottom: 6px; font-size: .8rem; background: rgba(27, 24, 48, .75); padding: 1px 8px; border-radius: 6px; }
 
-  #barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 22px 14px 14px; background: linear-gradient(to top, rgba(27, 24, 48, .96) 55%, rgba(27, 24, 48, 0)); transition: opacity .25s, transform .25s; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--sofa); color: var(--texto); border: 1px solid transparent; border-radius: 10px; padding: 9px 13px; }
+  #barra { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: max-content; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; padding: 12px 14px 16px; transition: opacity .25s, transform .25s; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; background: var(--sofa); color: var(--texto); border: 1px solid transparent; border-radius: 10px; padding: 9px 13px; }
   .btn.icone { padding: 9px; }
   .btn:hover:not(:disabled) { border-color: var(--sofa-claro); }
   .btn svg, .volume svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .btn.ligado { background: var(--papel); color: var(--noite); font-weight: 600; }
   .btn.destaque { background: var(--brilho); color: var(--noite); font-weight: 600; }
   .btn.destaque.ativo { background: var(--alerta); }
-  .btn.sair { background: transparent; border-color: rgba(240, 138, 138, .5); color: var(--alerta); }
-  .volume { display: inline-flex; align-items: center; gap: 8px; background: var(--sofa); border-radius: 10px; padding: 9px 12px; color: var(--texto-2); }
-  .volume input { width: 92px; accent-color: var(--brilho); }
-  .divisor { width: 1px; height: 26px; background: var(--sofa-claro); margin: 0 4px; }
+  .btn.sair { border-color: rgba(240, 138, 138, .5); color: var(--alerta); }
+  .volume { display: inline-flex; align-items: center; gap: 2px; background: var(--sofa); border-radius: 10px; padding: 0 14px 0 0; color: var(--texto); }
+  .volume button { display: inline-flex; align-self: stretch; align-items: center; background: none; border: 0; border-radius: 10px; padding: 10px; }
+  .volume .xis, .volume.mudo .ondas { display: none; }
+  .volume.mudo .xis { display: inline; }
+  .volume input { --cheio: 100%; appearance: none; -webkit-appearance: none; width: 92px; height: 24px; margin: 0; background: none; cursor: pointer; }
+  .volume input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(to right, currentColor var(--cheio), rgba(255, 255, 255, .35) var(--cheio)); }
+  .volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border: 0; border-radius: 50%; background: currentColor; }
+  .volume input::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .35); }
+  .volume input::-moz-range-progress { height: 3px; border-radius: 2px; background: currentColor; }
+  .volume input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: currentColor; }
+  .btn .sair-cheia, .cheia .btn .entrar-cheia { display: none; }
+  .cheia .btn .sair-cheia { display: inline; }
 
   #sala.ocioso { cursor: none; }
-  #sala.ocioso #barra { opacity: 0; transform: translateY(100%); pointer-events: none; }
+  #sala.ocioso #barra { opacity: 0; transform: translate(-50%, 100%); pointer-events: none; }
   #sala.ocioso #topo { opacity: 0; }
-  #sala.ocioso #miniaturas { bottom: 16px; }
-  #sala.ocioso #palcoNome { bottom: 16px; }
+  #sala.ocioso #miniaturas, #sala.ocioso #palcoNome { bottom: 16px; }
+
+  /* Tela cheia: só o volume e o botão de sair, soltos no canto. Somem com o mouse parado ou fora da tela. */
+  #sala.cheia #barra, #sala.cheia.ocioso #barra { left: auto; right: 0; transform: none; padding: 0 16px 14px; gap: 2px; }
+  #sala.cheia #barra > :not(#grupoVolTela):not(#btnCheia) { display: none; }
+  #sala.cheia #barra .btn, #sala.cheia #barra .volume { background: none; border-color: transparent; color: #fff; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .9)); }
+  #sala.cheia #barra svg { width: 24px; height: 24px; }
+  #sala.cheia.ocioso #barra.mouse-em-cima { pointer-events: auto; }
+  #sala.cheia #topo, #sala.cheia #palcoNome, #sala.cheia #compartilhando, #sala.cheia .mini.eu, #sala.cheia .mini .nome { display: none; }
 
   /* ---------- Diálogo e avisos ---------- */
   dialog { background: var(--sofa); color: var(--texto); border: 1px solid var(--sofa-claro); border-radius: 14px; padding: 24px; width: min(540px, calc(100% - 32px)); }
@@ -117,14 +140,15 @@
 
   @media (max-width: 760px) {
     .btn .rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .btn.destaque, .btn.ligado, #btnCam { padding: 9px; }
-    .volume input { width: 64px; }
+    #barra { gap: 6px; padding: 12px 8px 16px; }
+    .btn, .btn.icone { min-width: 40px; padding: 9px; }
+    #sala:not(.cheia) .volume input { width: 52px; }
     .mini { width: 150px; }
     .mini.eu { width: 104px; }
     .linha { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; }
+    * { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
@@ -152,12 +176,13 @@
       <p id="vazioDetalhe" hidden></p>
       <button id="btnCopiarVazio" class="botao-claro" type="button" hidden>Copiar link</button>
     </div>
+    <p id="reconectando" role="status" hidden><span class="giro" aria-hidden="true"></span><span id="reconectandoTexto"></span></p>
     <button id="ativarSom" class="botao-principal" type="button" hidden>Ativar o som</button>
     <div id="topo">
       <p id="status" class="etiqueta"><span class="ponto"></span><span id="statusTexto">Conectando...</span></p>
       <p id="qualidade" class="etiqueta" hidden></p>
     </div>
-    <p id="compartilhando" hidden></p>
+    <p id="compartilhando" hidden><strong id="compartilhandoForte"></strong><span id="compartilhandoTexto"></span></p>
     <div id="miniaturas"></div>
   </div>
 
@@ -170,19 +195,18 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
       <span class="rotulo" id="btnTelaTexto">Compartilhar tela</span>
     </button>
-    <label class="volume" id="grupoVolTela" title="Volume do som da tela" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>
-      <span class="oculto">Volume do som da tela</span>
-      <input id="volTela" type="range" min="0" max="1" step="0.05" value="1">
-    </label>
-    <span class="divisor" aria-hidden="true"></span>
+    <div class="volume" id="grupoVolTela" hidden>
+      <button id="btnMudo" type="button" title="Tirar o som" aria-label="Tirar o som">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path class="ondas" d="M16.5 9a4 4 0 0 1 0 6"/><path class="xis" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>
+      </button>
+      <input id="volTela" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do som da tela">
+    </div>
     <button id="btnFlutuar" class="btn icone" type="button" title="Câmera flutuante: fica por cima dos outros programas" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>
       <span class="oculto">Câmera flutuante</span>
     </button>
-    <button id="btnCheia" class="btn icone" type="button" title="Tela cheia">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-      <span class="oculto">Tela cheia</span>
+    <button id="btnCheia" class="btn icone" type="button" title="Tela cheia" aria-label="Tela cheia">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="entrar-cheia" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="sair-cheia" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
     </button>
     <button id="btnLink" class="btn icone" type="button" title="Copiar o link da sala">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
@@ -199,10 +223,10 @@
   <form id="formTela" method="dialog">
     <h2 id="dlgTitulo">Compartilhar tela</h2>
     <dl class="casos">
-      <dt>O vídeo está numa aba do Chrome</dt>
+      <dt>Uma aba do Chrome</dt>
       <dd>Escolha a aba. Só o som dela vai junto.</dd>
-      <dt>O vídeo está em outro programa</dt>
-      <dd>VLC, aplicativo ou outro navegador: escolha a tela inteira e ligue o áudio do sistema. Vai o som do computador, menos o do Chrome.</dd>
+      <dt>Outro programa ou jogo</dt>
+      <dd>Escolha a janela dele e ligue a opção de som. Vai só o som daquele programa.</dd>
     </dl>
     <div class="linha">
       <label class="campo">Qualidade
@@ -219,8 +243,8 @@
         </select>
       </label>
     </div>
-    <p class="nota">Se vocês estiverem conversando por outro programa (Discord, TeamSpeak), com a tela inteira a voz da outra pessoa também vai junto e ela ouve eco.</p>
-    <p class="nota" id="avisoNavegador" hidden>Para mandar o som do computador, use o Google Chrome ou o Edge.</p>
+    <p class="nota">Evite a tela inteira com som se vocês estiverem conversando por outro programa (Discord, TeamSpeak): a voz da outra pessoa vai junto e ela se ouve.</p>
+    <p class="nota" id="avisoNavegador" hidden>Neste navegador a tela vai sem som. Para o som ir junto, compartilhe pelo Google Chrome.</p>
     <div class="acoes">
       <button class="botao-claro" value="cancelar">Cancelar</button>
       <button class="botao-principal" value="ok">Escolher o que compartilhar</button>
@@ -229,15 +253,18 @@
 </dialog>
 
 <div id="avisos" aria-live="polite"></div>
-<div id="sons" hidden></div>
+<audio id="somTela" autoplay hidden></audio>
 <video id="pipVideo" class="pip-fonte" muted playsinline autoplay aria-hidden="true" tabindex="-1"></video>
 
-<script src="https://cdn.jsdelivr.net/npm/@vdoninja/sdk@1/vdoninja-sdk.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vdoninja/sdk@1.6.2/vdoninja-sdk.min.js"></script>
 <script>
 'use strict';
 (() => {
   const $ = (seletor) => document.querySelector(seletor);
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const escrever = (seletor, texto) => { const e = $(seletor); if (e.textContent !== texto) e.textContent = texto; };
+  const ehFirefox = /firefox/i.test(navigator.userAgent);
+  const ehChromium = () => !!(navigator.userAgentData && navigator.userAgentData.brands && navigator.userAgentData.brands.some((b) => /Chromium/.test(b.brand)));
 
   // ---------- Configuração ----------
   const QUALIDADES = {
@@ -249,7 +276,17 @@
   const KBPS_CAMERA = 600;    // a câmera é pequena, sobra banda para a tela
   const APP = 'sessao-a-dois';
 
-  // Só para testes na própria máquina: ?wss=ws://localhost:PORTA aponta para um servidor de encontro local.
+  // Tempos da reconexão, em milissegundos
+  const ENTRAR = 15000;       // limite para entrar na sala
+  const TENTATIVA = 10000;    // uma tentativa que passa disso é trocada por outra
+  const CURTA = 4000;         // idem, para a que nem chegou a conectar com o servidor
+  const DESISTIR = 60000;     // sem a outra pessoa por esse tempo, a tela dela sai do palco (mas continua tentando)
+  const REVIVER = 60000;      // por esse tempo a página mantém a conexão que caiu, porque ela revive quando a internet volta
+  // Sem contato, quanto esperar para refazer a ligação com o servidor (da primeira à última vez)
+  const REFAZER = [5000, 15000, 30000, 60000, 120000, 300000];
+  const recuo = (falhas) => Math.min(1000 * 2 ** Math.min(falhas, 10), falhas > 12 ? 20000 : 5000);
+
+  // Só para testes na própria máquina: ?wss=ws://ENDERECO aponta para um servidor de encontro de teste.
   const ehLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const SERVIDOR_TESTE = ehLocal ? new URLSearchParams(location.search).get('wss') : null;
 
@@ -280,10 +317,13 @@
   }
   const linkDaSala = () => `${location.origin}${location.pathname}#sala=${estado.sala}&senha=${estado.senha}`;
 
-  // ---------- Som da tela em estéreo e com taxa alta ----------
+  // ---------- Ajustes nas conexões ----------
   // O Chrome negocia o Opus em mono por padrão. Aqui o SDP recebe stereo=1 e,
   // na conexão que leva a tela, maxaveragebitrate alto. Se o navegador recusar, segue sem o ajuste.
   const idsTela = new Set();
+  // Toda RTCPeerConnection criada -> em: última vez ligada (ou criada); ligou: já esteve ligada; ouviuEm: última vez que
+  // chegou algo por ela; insistiuEm e recusas: ver desistiu(); bytes: ver escutar()
+  const conexoesVivas = new Map();
   function ajustarOpus(sdp, maxMedia) {
     const tipos = [];
     sdp.replace(/^a=rtpmap:(\d+) opus\/48000\/2/gim, (t, pt) => { tipos.push(pt); return t; });
@@ -315,6 +355,7 @@
     const srdOriginal = P.setRemoteDescription;
     const ajustavel = (d) => d && typeof d.sdp === 'string' && (d.type === 'offer' || d.type === 'answer');
     P.setLocalDescription = function (d, ...resto) {
+      if (!conexoesVivas.has(this)) conexoesVivas.set(this, { em: Date.now(), ligou: false, ouviuEm: 0, insistiuEm: 0, recusas: 0, bytes: 0 });
       if (!ajustavel(d)) return sldOriginal.call(this, d, ...resto);
       let ajustada;
       try { ajustada = { type: d.type, sdp: ajustarOpus(d.sdp, 0) }; } catch (e) { return sldOriginal.call(this, d, ...resto); }
@@ -330,44 +371,98 @@
       return srdOriginal.call(this, d, ...resto);
     };
   })();
+  // Ligada: conectada, ou dada como caída mas com coisa chegando. O Firefox leva até 5 s para admitir que ela voltou.
+  function pcLigado(pc) {
+    if (!pc) return false;
+    if (pc.connectionState === 'connected') return true;
+    const v = conexoesVivas.get(pc);
+    return pc.connectionState === 'disconnected' && !!v && Date.now() - v.ouviuEm < 3000;
+  }
+
+  // Numa queda, o navegador procura a outra pessoa por uns 15 s e desiste. Reapresentar os endereços que ele já conhece,
+  // com outro rótulo, faz ele continuar procurando. Assim a mesma conexão revive no instante em que a internet volta,
+  // sem passar pelo servidor de encontro. No Firefox não adianta: a conexão que falhou não volta.
+  let rotulo = 900000;
+  function insistir(pc, v) {
+    v.insistiuEm = Date.now();
+    if (ehFirefox) return;
+    const enderecos = new Set(((pc.remoteDescription && pc.remoteDescription.sdp) || '').split(/\r?\n/)
+      .filter((linha) => linha.startsWith('a=candidate:')).map((linha) => linha.slice(linha.indexOf(' ') + 1)));
+    rotulo++;
+    enderecos.forEach((resto) => { pc.addIceCandidate({ candidate: `candidate:${rotulo} ${resto}`, sdpMLineIndex: 0 }).catch(() => {}); });
+  }
+  // O navegador desistiu da conexão. Se foi logo depois de insistir, o caminho está livre e é o outro lado que recusa,
+  // porque a conexão dele já morreu: depois de três recusas não adianta mais, só uma conexão nova.
+  const RECUSADA = 3;
+  function desistiu(pc) {
+    const v = conexoesVivas.get(pc);
+    if (!v || !v.ligou) return;
+    if (navigator.onLine === false) return;
+    v.recusas = v.insistiuEm && Date.now() - v.insistiuEm < 2000 ? v.recusas + 1 : 0;
+    if (v.recusas < RECUSADA) insistir(pc, v);
+    else if (v.recusas === RECUSADA) recomecar(1);
+  }
+  // O Firefox não avisa quando volta a receber: compara quanto já chegou
+  async function escutar(pc, v) {
+    let bytes = 0;
+    try { (await pc.getStats()).forEach((s) => { if (s.type === 'inbound-rtp') bytes += s.bytesReceived || 0; }); } catch (e) { return; }
+    if (bytes > v.bytes && v.bytes && pc.connectionState === 'disconnected') { v.ouviuEm = Date.now(); passoLogo(); }
+    v.bytes = bytes;
+  }
+  // Mantém o registro das conexões, insiste nas que caíram e fecha as que ficaram para trás
+  function varrerConexoes(agora) {
+    conexoesVivas.forEach((v, pc) => {
+      const st = pc.connectionState;
+      if (st === 'closed') { conexoesVivas.delete(pc); return; }
+      if (pcLigado(pc)) { v.em = agora; v.ligou = true; v.recusas = 0; }
+      if (st === 'connected') { v.bytes = 0; return; }
+      if (agora - v.em > (v.ligou ? REVIVER + 15000 : 45000)) { conexoesVivas.delete(pc); try { pc.close(); } catch (e) {} return; }
+      if (st === 'failed' && v.ligou && v.recusas < RECUSADA && agora - v.insistiuEm > 3000) insistir(pc, v);
+      if (st === 'disconnected' && ehFirefox) escutar(pc, v);
+    });
+  }
 
   // ---------- Estado ----------
-  // Transmissões desta visita: DONO_p (presença, só dados), DONO_camXXX (câmera), DONO_telaXXX (tela)
+  // Transmissões: DONO_p (presença, só dados), DONO_camXXX (câmera), DONO_telaXXX (tela). XXX é a hora em que começou.
+  // Ao ser refeita, a transmissão ganha um nome novo: o servidor recusa um nome que ele ainda
+  // acha que está em uso por uma conexão que caiu.
   const estado = {
     sala: '', senha: '', nome: '',
-    sdk: null,         // presença e recepção do que a outra pessoa manda
-    sdkCam: null,      // só existe com a câmera ligada
-    sdkTela: null,     // só existe enquanto compartilha a tela
-    cam: null, tela: null,
-    pronto: false,     // já anunciou presença na sala
-    listagem: [],      // transmissões vistas antes de estar pronto
-    parceiro: null,    // a outra pessoa aceita na sala
-    remotos: new Map(),        // streamID -> { id, tipo, dono, ms, uuid, conectado, audio }
-    nomes: new Map(),          // dono -> nome
-    pessoaDoUuid: new Map(),   // uuid da presença -> pessoa
-    conexoes: new Map(),       // uuid -> conexão de recepção
-    volTela: 1,
-    conectadoAoServidor: false,
+    dentro: false,             // já entrou na sala
+    canal: null,               // ligação atual com o servidor de encontro (presença e recepção)
+    abrindo: null,             // ligação nova sendo montada
+    velhos: [],                // ligações trocadas que ainda trazem imagem boa
+    falhasSala: 0, proximaSala: 0, refeitas: 0, refazerJa: false,
+    vistos: new Map(),         // transmissões que o servidor mostrou na sala: id -> { id, tipo, pessoa, em }
+    encerrados: new Set(),     // transmissões que a outra pessoa avisou que parou
+    remotos: [],               // o que esta página recebe ou está tentando receber
+    parceiro: null,            // a outra pessoa
+    dito: null,                // o que ela disse que está transmitindo agora
+    anunciado: null,           // pessoa que já teve o aviso de que entrou
+    sumiu: null,               // pessoa que caiu e não voltou
+    telaAvisada: false,        // já avisou que a tela dela começou
+    nomes: new Map(),          // pessoa -> nome
+    pessoaDoUuid: new Map(),   // uuid no servidor -> pessoa
+    donoDoUuid: new Map(),     // uuid no servidor -> visita
+    contatoDesde: 0, contatoEm: 0,  // desde quando e até quando houve contato com ela
+    perdidoEm: 0, quedaEm: 0,       // queda em andamento (0 se não há) e a última que houve
+    euCai: false,                   // na última queda, foi a internet daqui que caiu
+    acordouEm: 0,                   // quando o computador voltou de uma suspensão
+    suspeitos: new Set(),      // transmissões que já fizeram a página desconfiar da ligação com o servidor
+    rota: '',
+    volTela: 1, mudo: false,
     assistindo: false,
   };
+  const novoEnvio = (tipo) => ({ tipo, stream: null, media: null, canal: null, okEm: 0, falhas: 0, proxima: 0 });
+  const envios = { cam: novoEnvio('cam'), tela: novoEnvio('tela') };
 
-  const tipoDoStream = (id) => {
-    if (typeof id !== 'string') return null;
-    if (/^[A-Za-z0-9]{12}_p$/.test(id)) return 'p';
-    if (/^[A-Za-z0-9]{12}_cam[a-z0-9]+$/.test(id)) return 'cam';
-    if (/^[A-Za-z0-9]{12}_tela[a-z0-9]+$/.test(id)) return 'tela';
-    return null;
-  };
-  const donoDe = (id) => id.split('_')[0];
-  const pessoaDe = (id) => id.slice(0, 8);
-  const nomeDe = (dono) => estado.nomes.get(dono) || 'A outra pessoa';
-  const temVideo = (r) => r.ms.getVideoTracks().some((t) => t.readyState === 'live');
-  // A sala aceita duas pessoas: esta e a primeira outra que aparecer
-  function aceitar(pessoa) {
-    if (pessoa === PESSOA) return false;
-    if (!estado.parceiro) estado.parceiro = pessoa;
-    return estado.parceiro === pessoa;
+  function separarId(id) {
+    const m = typeof id === 'string' ? /^([A-Za-z0-9]{12})_(?:(p)([a-z0-9]*)|(cam|tela)([a-z0-9]+))$/.exec(id) : null;
+    return m ? { dono: m[1], pessoa: m[1].slice(0, 8), tipo: m[2] || m[4], hora: parseInt(m[3] || m[5], 36) || 0 } : null;
   }
+  const tipoDoStream = (id) => (separarId(id) || {}).tipo || null;
+  const horaDe = (id) => (separarId(id) || {}).hora || 0;
+  const nomeDe = (pessoa) => estado.nomes.get(pessoa) || 'A outra pessoa';
 
   // ---------- Avisos ----------
   function aviso(texto, tipo) {
@@ -378,7 +473,7 @@
     setTimeout(() => d.remove(), 5500);
   }
   function mostrarStatus(texto, classe) {
-    $('#statusTexto').textContent = texto;
+    escrever('#statusTexto', texto);
     $('#status').className = 'etiqueta' + (classe ? ' ' + classe : '');
   }
   async function copiarLink() {
@@ -411,16 +506,9 @@
     erro.hidden = !texto;
   }
 
-  function novoSdk() {
-    const opcoes = { password: estado.senha, debug: false };
-    if (SERVIDOR_TESTE) { opcoes.host = SERVIDOR_TESTE; opcoes.turnServers = false; }
-    const sdk = new VDONinjaSDK(opcoes);
-    vigiarVisitantes(sdk);
-    return sdk;
-  }
-
   async function entrar(evento) {
     evento.preventDefault();
+    if (estado.dentro || estado.abrindo) return;
     mostrarErroEntrada('');
     estado.nome = $('#nome').value.trim().slice(0, 40);
     guardar('nome', estado.nome);
@@ -436,58 +524,15 @@
     $('#btnEntrar').disabled = true;
     $('#btnEntrar').textContent = 'Entrando...';
 
-    const sdk = novoSdk();
-    estado.sdk = sdk;
-    estado.pronto = false;
-    estado.listagem = [];
-    ouvir(sdk);
-    try {
-      await sdk.connect();
-      await sdk.joinRoom({ room: estado.sala });
-      await espera(150); // deixa a lista de quem já está na sala chegar
-      const outros = new Set(estado.listagem.filter((id) => tipoDoStream(id)).map(pessoaDe).filter((p) => p !== PESSOA));
-      if (outros.size >= 2) {
-        await sairDoServidor();
-        voltarParaEntrada('Esta sala já tem duas pessoas.');
-        return;
-      }
-      await sdk.announce({ streamID: DONO + '_p', label: estado.nome || 'Alguém' });
-      estado.pronto = true;
-      estado.conectadoAoServidor = true;
-      abrirSala();
+    const resultado = await Promise.race([abrirCanalDaSala(true), espera(ENTRAR).then(() => 'demorou')]);
+    if (resultado === 'ok') {
       if (await copiado) aviso('Link da sala copiado. Mande para a outra pessoa.');
-      estado.listagem.forEach(talvezVer);
-      estado.listagem = [];
-      render();
-      atualizarStatus();
-    } catch (erro) {
-      console.error(erro);
-      await sairDoServidor();
-      voltarParaEntrada('Não deu para conectar. Confira a internet e tente de novo.');
+      return;
     }
-  }
-
-  function voltarParaEntrada(mensagem) {
-    estado.remotos.forEach((r) => { if (r.audio) r.audio.remove(); });
-    estado.remotos.clear();
-    estado.parceiro = null;
-    estado.pronto = false;
-    estado.conectadoAoServidor = false;
-    document.body.classList.remove('na-sala');
-    $('#sala').hidden = true;
-    $('#entrada').hidden = false;
-    $('#btnEntrar').disabled = false;
-    iniciar();
-    mostrarErroEntrada(mensagem);
-  }
-
-  async function sairDoServidor() {
-    const lista = [estado.sdkTela, estado.sdkCam, estado.sdk];
-    estado.sdkTela = estado.sdkCam = estado.sdk = null;
-    [estado.tela, estado.cam].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
-    estado.tela = estado.cam = null;
-    idsTela.clear();
-    for (const sdk of lista) { if (sdk) { try { await sdk.disconnect(); } catch (e) {} } }
+    largarTudo();
+    voltarParaEntrada(resultado === 'cheia'
+      ? 'Esta sala já tem duas pessoas. Se alguém acabou de cair, espere um minuto e tente de novo.'
+      : 'Não deu para conectar. Confira a internet e tente de novo.');
   }
 
   function abrirSala() {
@@ -498,246 +543,749 @@
       abrirSala.observando = true;
       new ResizeObserver(() => $('#sala').style.setProperty('--barra', $('#barra').offsetHeight + 'px')).observe($('#barra'));
     }
-    $('#volTela').value = estado.volTela = Number(lerGuardado('volTela', '1'));
+    estado.volTela = Number(lerGuardado('volTela', '1')) || 1;
+    aplicarVolume();
     $('#selQualidade').value = lerGuardado('qualidade', 'alta');
     $('#selModo').value = lerGuardado('modo', 'motion');
     const midia = navigator.mediaDevices || {};
     $('#btnTela').hidden = !midia.getDisplayMedia;
     $('#btnCam').hidden = !midia.getUserMedia;
-    const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands && navigator.userAgentData.brands.some((b) => /Chromium/.test(b.brand)));
-    $('#avisoNavegador').hidden = chromium;
+    $('#btnCheia').hidden = !podeTelaCheia();
+    $('#avisoNavegador').hidden = ehChromium();
     manterTelaAcesa();
-    render();
+    desenhar();
     acordar();
   }
 
-  // ---------- Eventos do SDK ----------
-  function anotarTransmissao(id, uuid) {
-    if (!tipoDoStream(id)) return;
-    if (uuid && tipoDoStream(id) === 'p') estado.pessoaDoUuid.set(uuid, pessoaDe(id));
-    if (estado.pronto) talvezVer(id);
-    else if (!estado.listagem.includes(id)) estado.listagem.push(id);
+  function voltarParaEntrada(mensagem) {
+    document.body.classList.remove('na-sala');
+    if (emTelaCheia()) alternarTelaCheia();
+    if ($('#dlgTela').open) $('#dlgTela').close();
+    if (travaTela) travaTela.release().catch(() => {});
+    $('#sala').hidden = true;
+    $('#entrada').hidden = false;
+    $('#btnEntrar').disabled = false;
+    iniciar();
+    mostrarErroEntrada(mensagem);
   }
 
-  function ouvir(sdk) {
-    sdk.addEventListener('listing', (e) => {
-      const d = e.detail || {};
-      if (d.streamID) anotarTransmissao(d.streamID, d.uuid);
-      (d.list || []).forEach((item) => {
-        if (typeof item === 'string') anotarTransmissao(item);
-        else if (item) anotarTransmissao(item.streamID, item.UUID || item.uuid);
+  // Fecha todas as conexões e esquece a sala
+  function largarTudo() {
+    estado.dentro = false;
+    [estado.abrindo, estado.canal, ...estado.velhos, envios.cam.canal, envios.tela.canal].forEach(fecharCanal);
+    Object.values(envios).forEach((envio) => {
+      if (envio.stream) envio.stream.getTracks().forEach((t) => t.stop());
+      Object.assign(envio, novoEnvio(envio.tipo));
+    });
+    Object.assign(estado, {
+      canal: null, abrindo: null, velhos: [], falhasSala: 0, proximaSala: 0, refeitas: 0, refazerJa: false, remotos: [],
+      parceiro: null, dito: null, anunciado: null, sumiu: null, telaAvisada: false,
+      contatoDesde: 0, contatoEm: 0, perdidoEm: 0, quedaEm: 0, euCai: false, rota: '',
+    });
+    [estado.vistos, estado.encerrados, estado.pessoaDoUuid, estado.donoDoUuid, estado.suspeitos, idsTela].forEach((c) => c.clear());
+    $('#somTela').srcObject = null;
+  }
+  function expulso() {
+    largarTudo();
+    voltarParaEntrada('Esta sala já tem duas pessoas. Se alguém acabou de cair, espere um minuto e tente de novo.');
+  }
+
+  // ---------- Canais ----------
+  // Um canal é uma instância do SDK: um para a sala (presença e recepção), um para a câmera e um para a tela.
+  // Numa queda de até um minuto a conexão costuma reviver sozinha (ver insistir). Quando não revive, a página monta um
+  // canal novo e larga o velho, em vez de consertar o velho.
+  function novoCanal(papel) {
+    const opcoes = {
+      password: estado.senha, debug: false,
+      maxReconnectAttempts: -1, // a reconexão automática do SDK repete o nome antigo e desiste em 30 s; a daqui não
+      autoRelay: false,         // numa falha, o SDK passaria a conexão para um relay e a deixaria lá
+    };
+    if (SERVIDOR_TESTE) { opcoes.host = SERVIDOR_TESTE; opcoes.turnServers = false; }
+    const canal = { papel, sdk: new VDONinjaSDK(opcoes), id: '', nasceu: Date.now(), pronto: false, prontoEm: 0, ouvidoEm: 0, conectou: false, semServidor: false, fim: false, lista: [] };
+    canal.sdk.addEventListener('disconnected', (e) => {
+      if (canal.fim || (e.detail && e.detail.intentional)) return;
+      canal.semServidor = true;
+      if (canal === estado.canal && estado.perdidoEm) estado.euCai = true;
+      passoLogo();
+    });
+    canal.sdk.addEventListener('peerDisconnected', passoLogo);
+    canal.sdk.addEventListener('peerConnected', (e) => {
+      const con = e.detail && e.detail.connection, pc = con && con.pc;
+      if (!pc) return;
+      // Depois que a conexão se firma, quem cuida das quedas é esta página. Numa queda o SDK reinicia a negociação só de um
+      // lado, porque o recado não chega ao outro, e isso impede a conexão de reviver quando a internet volta.
+      pc.onconnectionstatechange = pc.oniceconnectionstatechange = null;
+      let caiu = false;
+      pc.addEventListener('connectionstatechange', () => {
+        const st = pc.connectionState;
+        if (st === 'failed') desistiu(pc);
+        if (st === 'connected' && caiu) reviveu(con);
+        caiu = st === 'disconnected' || st === 'failed';
+        passoLogo();
       });
     });
-    sdk.addEventListener('videoaddedtoroom', (e) => { const d = e.detail || {}; anotarTransmissao(d.streamID, d.uuid); });
-    sdk.addEventListener('peerConnected', (e) => {
-      const { uuid, connection } = e.detail || {};
-      if (!connection || connection.type !== 'viewer') return;
-      const r = estado.remotos.get(connection.streamID);
-      if (!r || !aceitar(pessoaDe(r.id))) return;
-      r.uuid = uuid;
-      r.conectado = true;
-      estado.conexoes.set(uuid, connection);
-      render();
-      atualizarStatus();
+    canal.sdk.addEventListener('dataReceived', (e) => {
+      const par = canal.sdk.connections.get(e.detail && e.detail.uuid);
+      [par && par.viewer, par && par.publisher].forEach((con) => {
+        const v = con && conexoesVivas.get(con.pc);
+        if (!v) return;
+        v.ouviuEm = Date.now();
+        if (con.pc.connectionState !== 'connected') passoLogo();
+      });
     });
-    sdk.addEventListener('track', (e) => receberTrack(e.detail || {}));
-    sdk.addEventListener('peerInfo', (e) => {
-      const { streamID, info } = e.detail || {};
-      const r = estado.remotos.get(streamID);
-      if (!r || !info || !info.label) return;
-      estado.nomes.set(r.dono, String(info.label).slice(0, 40));
-      if (r.tipo === 'p' && !r.avisouEntrada) { r.avisouEntrada = true; aviso(`${nomeDe(r.dono)} entrou na sala.`); }
-      render();
-      atualizarStatus();
-    });
-    sdk.addEventListener('dataReceived', (e) => {
-      const { data, streamID } = e.detail || {};
-      if (!data || data.app !== APP) return;
-      if (data.tipo === 'sala-cheia') { sairDoServidor().then(() => voltarParaEntrada('Esta sala já tem duas pessoas.')); return; }
-      if ((data.tipo === 'tela-parou' || data.tipo === 'cam-parou') && estado.remotos.has(streamID)) removerRemoto(streamID, true);
-    });
-    sdk.addEventListener('peerDisconnected', (e) => {
-      const d = e.detail || {};
-      if (d.type === 'publisher') return; // é alguém deixando de receber o que esta pessoa manda
-      desconectou(d, false);
-    });
-    sdk.addEventListener('userLeft', (e) => {
-      const d = e.detail || {};
-      desconectou({ uuid: d.UUID || d.uuid }, true);
-    });
-    sdk.addEventListener('disconnected', (e) => {
-      if ((e.detail && e.detail.intentional) || estado.sdk !== sdk) return;
-      estado.conectadoAoServidor = false;
-      mostrarStatus('Conexão com o servidor de encontro caiu. Tentando de novo...', 'erro');
-    });
-    sdk.addEventListener('reconnected', () => { estado.conectadoAoServidor = true; atualizarStatus(); });
-    sdk.addEventListener('reconnectFailed', () => mostrarStatus('Sem conexão com o servidor de encontro. Recarregue a página.', 'erro'));
+    vigiarVisitantes(canal);
+    return canal;
+  }
+  function fecharCanal(canal) {
+    if (!canal || canal.fim) return;
+    canal.fim = true;
+    try { Promise.resolve(canal.sdk.disconnect()).catch(() => {}); } catch (e) {}
+  }
+  async function entrarComCanal(canal) {
+    await canal.sdk.connect();
+    if (canal.fim) throw new Error('canal fechado');
+    canal.conectou = true;
+    await canal.sdk.joinRoom({ room: estado.sala });
+    if (canal.fim) throw new Error('canal fechado');
+  }
+  const ligada = (con) => !!con && pcLigado(con.pc);
+  // Conexões de um canal. lado: 'viewer' é o que chega, 'publisher' é o que sai
+  function conexoesDe(canal, lado) {
+    const lista = [];
+    if (canal && !canal.fim) canal.sdk.connections.forEach((par, uuid) => { if (par[lado]) lista.push({ canal, uuid, con: par[lado] }); });
+    return lista;
+  }
+  function enviarPor(con, dados) {
+    const dc = con && con.dataChannel;
+    if (!dc || dc.readyState !== 'open') return;
+    try { dc.send(JSON.stringify({ pipe: { app: APP, ...dados } })); } catch (e) {}
   }
 
-  // Quem tentar receber o que esta pessoa manda sem ser o parceiro é avisado de que a sala está cheia e desligado
-  function vigiarVisitantes(sdk) {
-    sdk.addEventListener('peerConnected', (e) => {
+  // A conexão voltou deste lado: avisa o outro, que pode demorar a notar, e manda um quadro completo para a imagem não esperar
+  function reviveu(con) {
+    enviarPor(con, { tipo: 'oi' });
+    con.pc.getSenders().forEach((s) => {
+      if (!s.track || s.track.kind !== 'video') return;
+      try {
+        const p = s.getParameters();
+        s.setParameters(p, { encodingOptions: p.encodings.map(() => ({ keyFrame: true })) }).catch(() => {});
+      } catch (erro) {}
+    });
+  }
+
+  // Canal da sala. Devolve 'ok', 'cheia' ou 'falhou'
+  async function abrirCanalDaSala(primeira) {
+    const canal = novoCanal('sala');
+    canal.id = `${DONO}_p${primeira ? '' : Date.now().toString(36)}`;
+    ouvirSala(canal);
+    estado.abrindo = canal;
+    try {
+      await entrarComCanal(canal);
+      await espera(150); // deixa a lista de quem já está na sala chegar
+      if (canal.fim) return 'falhou';
+      if (primeira) {
+        const outros = new Set(canal.lista.map(separarId).filter((s) => s && s.tipo === 'p' && s.pessoa !== PESSOA).map((s) => s.pessoa));
+        if (outros.size >= 2) return 'cheia';
+      }
+      await canal.sdk.announce({ streamID: canal.id, label: estado.nome || 'Alguém' });
+      if (canal.fim) return 'falhou';
+    } catch (erro) {
+      if (!canal.fim) console.warn('Sem servidor de encontro:', (erro && erro.message) || erro);
+      if (estado.abrindo === canal) falhouSala(canal);
+      return 'falhou';
+    }
+    canal.pronto = true;
+    canal.prontoEm = canal.ouvidoEm = Date.now();
+    if (canal.prontoEm - canal.nasceu > 4000) estado.euCai = true;
+    assumirCanal(canal);
+    if (primeira) { estado.dentro = true; abrirSala(); }
+    passo();
+    return 'ok';
+  }
+  function falhouSala(canal) {
+    fecharCanal(canal);
+    estado.abrindo = null;
+    estado.falhasSala++;
+    estado.euCai = true;
+    // Sem resposta nenhuma, tenta de novo em seguida. Se o servidor recusou na hora, espera um pouco mais a cada vez.
+    const semResposta = Date.now() - canal.nasceu >= CURTA;
+    estado.proximaSala = Date.now() + (semResposta && estado.falhasSala < 40 ? 300 : recuo(estado.falhasSala));
+  }
+  // A internet voltou. Uma tentativa que começou durante a queda ainda pode demorar; uma nova abre na hora.
+  function recomecar(falhas) {
+    if (!estado.dentro || (!estado.abrindo && !estado.falhasSala)) return;
+    const presa = estado.abrindo, idade = presa ? Date.now() - presa.nasceu : 0;
+    if (presa && idade < 2500) return;
+    if (idade > 4000) estado.euCai = true;
+    Object.assign(estado, { abrindo: null, falhasSala: falhas, proximaSala: 0, refazerJa: true });
+    fecharCanal(presa);
+    passoLogo();
+  }
+  function assumirCanal(canal) {
+    const velho = estado.canal;
+    estado.abrindo = null;
+    estado.canal = canal;
+    estado.falhasSala = 0;
+    estado.refazerJa = false;
+    if (velho) {
+      velho.trocadoEm = Date.now();
+      estado.velhos.push(velho);
+      if (estado.perdidoEm) estado.refeitas++;
+    }
+    // A lista nova do servidor vale mais do que o que se sabia antes
+    estado.vistos.clear();
+    canal.lista.forEach((id) => anotar(id));
+    if (estado.euCai) Object.values(envios).forEach((envio) => { envio.falhas = 0; envio.proxima = 0; });
+  }
+
+  function anotar(id, uuid) {
+    const s = separarId(id);
+    if (!s) return;
+    if (uuid && s.tipo === 'p') { estado.pessoaDoUuid.set(uuid, s.pessoa); estado.donoDoUuid.set(uuid, s.dono); }
+    if (s.pessoa !== PESSOA) estado.vistos.set(id, { id, tipo: s.tipo, pessoa: s.pessoa, em: Date.now() });
+  }
+
+  function ouvirSala(canal) {
+    const em = (nome, fazer) => canal.sdk.addEventListener(nome, (e) => { if (!canal.fim) fazer(e.detail || {}); });
+    const mostrou = (id, uuid) => {
+      canal.ouvidoEm = Date.now();
+      if (!tipoDoStream(id)) return;
+      if (!canal.pronto) canal.lista.push(id);
+      anotar(id, uuid);
+      if (canal.pronto) passoLogo();
+    };
+    em('listing', (d) => {
+      if (d.streamID) mostrou(d.streamID, d.uuid);
+      (d.list || []).forEach((item) => { if (item) mostrou(typeof item === 'string' ? item : item.streamID, item.UUID || item.uuid); });
+    });
+    em('videoaddedtoroom', (d) => mostrou(d.streamID, d.uuid));
+    em('peerConnected', ({ uuid, connection }) => {
+      if (!connection) return;
+      if (connection.type === 'viewer') {
+        const s = separarId(connection.streamID);
+        if (s && s.tipo === 'p') { estado.pessoaDoUuid.set(uuid, s.pessoa); aceitar(s.pessoa); }
+      } else {
+        const pessoa = estado.pessoaDoUuid.get(uuid);
+        if (pessoa) aceitar(pessoa);
+      }
+      passoLogo();
+    });
+    em('dataChannelOpen', enviarEstado);
+    em('track', (d) => receberFaixa(canal, d));
+    em('peerInfo', ({ streamID, info }) => {
+      const s = separarId(streamID);
+      if (!s || s.pessoa === PESSOA || !info || !info.label) return;
+      estado.nomes.set(s.pessoa, String(info.label).slice(0, 40));
+      if (s.tipo === 'p' && s.pessoa === estado.parceiro) avisarEntrada();
+      desenhar();
+    });
+    em('dataReceived', ({ data, uuid, streamID }) => {
+      if (!data || data.app !== APP) return;
+      if (data.tipo === 'sala-cheia') expulso();
+      else if (data.tipo === 'estado') ouvirEstado(data, uuid);
+      else if (data.tipo === 'saiu') { if (estado.parceiro && String(data.dono).slice(0, 8) === estado.parceiro && (!estado.dito || estado.dito.dono === data.dono)) partiu(); }
+      else if (data.tipo === 'tela-parou' || data.tipo === 'cam-parou') { estado.encerrados.add(streamID); passoLogo(); }
+    });
+  }
+
+  // Quem tentar receber o que esta pessoa manda sem ser a outra pessoa da sala é avisado de que ela está cheia e desligado
+  function vigiarVisitantes(canal) {
+    canal.sdk.addEventListener('peerConnected', (e) => {
       const { uuid, connection } = e.detail || {};
       if (!connection || connection.type !== 'publisher') return;
       setTimeout(() => {
         const pessoa = estado.pessoaDoUuid.get(uuid);
-        if (!pessoa || !estado.parceiro || pessoa === estado.parceiro || pessoa === PESSOA) return;
-        try { sdk.sendData({ app: APP, tipo: 'sala-cheia' }, uuid); } catch (erro) {}
+        if (canal.fim || !pessoa || pessoa === PESSOA || aceitar(pessoa)) return;
+        enviarPor(connection, { tipo: 'sala-cheia' });
         setTimeout(() => { try { connection.pc.close(); } catch (erro) {} }, 500);
       }, 1500);
     });
   }
 
-  function talvezVer(id) {
-    const tipo = tipoDoStream(id);
-    if (!tipo || !estado.sdk || estado.remotos.has(id)) return;
-    const pessoa = pessoaDe(id);
-    if (pessoa === PESSOA || !aceitar(pessoa)) return; // a própria pessoa (outra aba/visita antiga) ou uma terceira pessoa
-    estado.remotos.set(id, { id, tipo, dono: donoDe(id), ms: new MediaStream(), uuid: null, conectado: false, audio: null });
-    const querMidia = tipo !== 'p';
-    estado.sdk.view(id, { audio: querMidia, video: querMidia, label: estado.nome || 'Alguém' }).catch((erro) => {
-      console.warn('Não deu para receber', id, erro);
-      estado.remotos.delete(id);
-      render();
+  // ---------- A outra pessoa ----------
+  // A sala é de duas pessoas. A vaga é de quem está conectado; se essa pessoa caiu, quem chegar pode ocupar
+  // (por exemplo, a mesma pessoa voltando por outro aparelho).
+  function aceitar(pessoa) {
+    if (!pessoa || pessoa === PESSOA) return false;
+    if (pessoa === estado.parceiro) return true;
+    if (estado.parceiro && (emContato() || Date.now() - estado.contatoEm < 5000)) return false;
+    estado.remotos.filter((r) => r.pessoa !== pessoa).forEach(removerRemoto);
+    Object.assign(estado, { parceiro: pessoa, dito: null, perdidoEm: 0, anunciado: null, telaAvisada: false });
+    return true;
+  }
+  // Conexões de presença com alguém, nos dois sentidos
+  function linhasCom(pessoa) {
+    return [estado.canal, ...estado.velhos].flatMap((canal) => [
+      ...conexoesDe(canal, 'viewer').filter(({ con }) => { const s = separarId(con.streamID); return s && s.tipo === 'p' && s.pessoa === pessoa; }),
+      ...conexoesDe(canal, 'publisher').filter(({ uuid }) => estado.pessoaDoUuid.get(uuid) === pessoa),
+    ]);
+  }
+  const emContato = () => !!estado.parceiro && linhasCom(estado.parceiro).some(({ con }) => ligada(con));
+
+  function avisarEntrada() {
+    if (estado.anunciado === estado.parceiro) return;
+    aviso(`${nomeDe(estado.parceiro)} ${estado.sumiu === estado.parceiro ? 'voltou' : 'entrou na sala'}.`);
+    estado.anunciado = estado.parceiro;
+    estado.sumiu = null;
+  }
+  // Saiu de propósito
+  function partiu() {
+    const nome = nomeDe(estado.parceiro), pessoa = estado.parceiro;
+    estado.vistos.forEach((v, id) => { if (v.pessoa === pessoa) estado.vistos.delete(id); });
+    estado.remotos.slice().forEach(removerRemoto);
+    if (estado.anunciado) aviso(`${nome} saiu da sala.`);
+    Object.assign(estado, { parceiro: null, dito: null, anunciado: null, sumiu: null, perdidoEm: 0, contatoEm: 0, contatoDesde: 0, telaAvisada: false });
+    Object.values(envios).forEach((envio) => { envio.okEm = 0; });
+    desenhar();
+  }
+
+  // Cada lado repete para o outro, a cada poucos segundos, o que está transmitindo. Assim, depois de uma
+  // queda, os dois sabem o que deveria estar aparecendo sem depender de ter recebido cada aviso.
+  let contador = 0, estadoEnviadoEm = 0;
+  // O que a outra pessoa diz que transmite e que aqui não chega nem pode mais reviver
+  const faltando = () => ['tela', 'cam'].filter((tipo) => {
+    const id = estado.dito && estado.dito[tipo];
+    return id && !estado.remotos.some((r) => r.id === id && (recebendo(r) || podeReviver(conexaoDe(r), Date.now())));
+  });
+  function enviarEstado() {
+    if (!estado.dentro || !estado.parceiro) return;
+    estadoEnviadoEm = Date.now();
+    // null: não está transmitindo. '': está, mas o nome novo ainda não saiu. Senão, o nome.
+    const no = (envio) => (!envio.stream ? null : envio.canal && envio.canal.pronto && !envio.canal.fim ? envio.canal.id : '');
+    const dados = { tipo: 'estado', dono: DONO, n: ++contador, nome: estado.nome, tela: no(envios.tela), cam: no(envios.cam), falta: faltando() };
+    linhasCom(estado.parceiro).forEach(({ con }) => enviarPor(con, dados));
+  }
+  function ouvirEstado(d, uuid) {
+    if (typeof d.dono !== 'string' || !/^[A-Za-z0-9]{12}$/.test(d.dono)) return;
+    const pessoa = d.dono.slice(0, 8);
+    if (pessoa === PESSOA) return;
+    estado.pessoaDoUuid.set(uuid, pessoa);
+    estado.donoDoUuid.set(uuid, d.dono);
+    if (!aceitar(pessoa)) return;
+    const antes = estado.dito;
+    if (antes && antes.dono === d.dono && d.n <= antes.n) return;
+    // A mesma pessoa com a sala aberta em duas abas: vale a que já estava valendo
+    if (antes && antes.dono !== d.dono && linhasCom(pessoa).some((l) => ligada(l.con) && estado.donoDoUuid.get(l.uuid) === antes.dono)) return;
+    const ler = (v, tipo) => {
+      if (v === '') return '';
+      const s = separarId(v);
+      return s && s.tipo === tipo && s.pessoa === pessoa ? v : null;
+    };
+    estado.dito = { dono: d.dono, n: d.n, tela: ler(d.tela, 'tela'), cam: ler(d.cam, 'cam'), falta: Array.isArray(d.falta) ? d.falta : [] };
+    if (d.nome) estado.nomes.set(pessoa, String(d.nome).slice(0, 40));
+    avisarEntrada();
+    passoLogo();
+  }
+
+  // ---------- Recepção ----------
+  function criarRemoto(canal, id) {
+    const s = separarId(id);
+    // atual é a imagem que está valendo; chegando é a que está sendo preparada para o lugar dela
+    const r = { canal, id, tipo: s.tipo, pessoa: s.pessoa, atual: null, chegando: null, pedidos: 0, pedirEm: 0 };
+    estado.remotos.push(r);
+    return r;
+  }
+  function pedir(r) {
+    r.pedidos++;
+    r.pedirEm = Date.now() + Math.min(8000 * r.pedidos, 30000);
+    const midia = r.tipo !== 'p';
+    r.canal.sdk.view(r.id, { audio: midia, video: midia, label: estado.nome || 'Alguém' }).catch(() => {});
+  }
+  function removerRemoto(r) {
+    estado.remotos = estado.remotos.filter((x) => x !== r);
+    if (!r.canal.fim) { try { r.canal.sdk.stopViewing(r.id); } catch (e) {} }
+  }
+  const conexaoDe = (r) => {
+    const lista = conexoesDe(r.canal, 'viewer').map((l) => l.con).filter((con) => con.streamID === r.id);
+    return lista.find(ligada) || lista.pop() || null;
+  };
+  const recebendo = (r) => ligada(conexaoDe(r));
+  // Numa queda curta a conexão só perde o sinal e revive junto com a internet, sem precisar de nada. Enquanto isso
+  // for possível, ela não é trocada nem fechada.
+  function podeReviver(con, agora) {
+    const v = con && con.pc && conexoesVivas.get(con.pc);
+    if (!v || !v.ligou || agora - v.em > REVIVER || v.recusas >= RECUSADA) return false;
+    if (!(ehFirefox ? /^disconnected$/ : /^(disconnected|failed)$/).test(con.pc.connectionState)) return false;
+    if (!estado.contatoDesde) return true;
+    // Há contato por outra conexão. Se ele voltou depois que esta caiu, ela já deveria ter revivido. Se ele nunca parou,
+    // pode ser o começo de uma queda geral: as conexões percebem com alguns segundos de diferença, mais no Firefox.
+    return estado.contatoDesde > v.em ? agora - estado.contatoDesde < 2500 : agora - v.em < (ehFirefox ? 10000 : 5000);
+  }
+  // Um pedido feito por uma ligação morta com o servidor chega atrasado e atrapalha o que já tiver voltado.
+  // Depois de uma queda, só pede por uma ligação que já deu sinal de vida. Se não houver, abre outra.
+  function servidorResponde(canal) {
+    if (!canal || !canal.pronto || canal.semServidor) return false;
+    if (canal.ouvidoEm > estado.quedaEm) return true;
+    if (emContato() && !estado.refazerJa) { estado.refazerJa = true; passoLogo(); }
+    return false;
+  }
+  const vivo = (r) => !!r.atual && ligada(r.atual.con);
+
+  function receberFaixa(canal, { track, streamID, uuid }) {
+    const r = estado.remotos.find((x) => x.canal === canal && x.id === streamID);
+    const par = canal.sdk.connections.get(uuid);
+    const con = par && par.viewer;
+    if (!r || !track || !con) return;
+    // O som fica fora do fluxo do vídeo. No Chrome, todos os elementos que têm a faixa dividem o mesmo tocador, até os
+    // mudos: se ele parar, só dá para religar quando nenhum outro elemento estiver segurando a faixa.
+    if (track.kind === 'audio' && r.atual && r.atual.con === con) { r.atual.som = track; passoLogo(); return; }
+    if (!r.chegando || r.chegando.con !== con) {
+      r.chegando = { con, ms: new MediaStream(), som: null, em: Date.now(), sonda: null };
+    }
+    const nova = r.chegando;
+    if (track.kind === 'audio') { nova.som = track; return; }
+    nova.ms.addTrack(track);
+    // Só troca quando a imagem nova existe de verdade. Até lá fica na tela a última que chegou.
+    const sonda = document.createElement('video');
+    sonda.muted = true; sonda.playsInline = true; sonda.autoplay = true;
+    sonda.srcObject = nova.ms;
+    const ver = () => { if (sonda.videoWidth > 2) usarImagem(r, nova); };
+    sonda.addEventListener('loadeddata', ver);
+    sonda.addEventListener('resize', ver);
+    sonda.play().catch(() => {});
+    nova.sonda = sonda;
+  }
+  // A conexão está de pé, mas as faixas dela chegaram antes de a página saber que imagem era: pega direto da conexão
+  function aproveitar(r) {
+    const con = conexaoDe(r);
+    if (!ligada(con) || (r.atual && r.atual.con === con) || (r.chegando && r.chegando.con === con)) return;
+    con.pc.getReceivers().forEach(({ track }) => {
+      if (track && track.readyState === 'live') receberFaixa(r.canal, { track, streamID: r.id, uuid: con.uuid });
     });
   }
-
-  function receberTrack({ track, streamID, uuid }) {
-    const r = estado.remotos.get(streamID);
-    if (!track || !r || !aceitar(pessoaDe(streamID))) return;
-    if (uuid) r.uuid = uuid;
-    r.conectado = true;
-    for (const t of r.ms.getTracks()) if (t.kind === track.kind && t.id !== track.id) r.ms.removeTrack(t);
-    if (!r.ms.getTrackById(track.id)) r.ms.addTrack(track);
-    track.addEventListener('ended', () => { try { r.ms.removeTrack(track); } catch (e) {} render(); }, { once: true });
-    if (track.kind === 'audio') ligarAudio(r);
-    if (r.tipo === 'tela' && track.kind === 'video' && !r.avisouTela) {
-      r.avisouTela = true;
-      aviso(`${nomeDe(r.dono)} começou a compartilhar a tela.`);
+  function usarImagem(r, nova) {
+    if (nova.sonda) { nova.sonda.srcObject = null; nova.sonda = null; }
+    if (r.chegando !== nova || !estado.remotos.includes(r)) return;
+    r.atual = nova;
+    r.chegando = null;
+    if (r.tipo === 'tela' && !estado.telaAvisada) {
+      estado.telaAvisada = true;
+      avisarTela(r.pessoa, 8);
     }
-    render();
+    desenhar();
+    passoLogo();
   }
 
-  // O som toca num elemento próprio, só com a faixa de áudio. Quando chega uma faixa nova
-  // (a conexão renegociou), o elemento é religado nela em vez de reaproveitar a antiga.
-  function ligarAudio(r, forcar) {
-    const faixa = r.ms.getAudioTracks().filter((t) => t.readyState === 'live').pop();
-    if (!faixa) return;
-    if (!r.audio) {
-      r.audio = document.createElement('audio');
-      r.audio.autoplay = true;
-      $('#sons').appendChild(r.audio);
-    }
-    const atual = r.audio.srcObject && r.audio.srcObject.getAudioTracks()[0];
-    if (forcar || atual !== faixa) {
-      r.audio.srcObject = null;
-      r.audio.srcObject = new MediaStream([faixa]);
-    }
-    r.audio.volume = estado.volTela;
-    tocarAudio(r);
-  }
-  function tocarAudio(r) {
-    const p = r.audio.play();
-    if (p) p.catch(() => { $('#ativarSom').hidden = false; });
-  }
-  // Religa todos os sons: usado quando a saída de som muda (fone, monitor que apagou)
-  // ou quando a pessoa volta depois de um tempo com a página escondida.
-  function religarSons() {
-    estado.remotos.forEach((r) => { if (r.audio) ligarAudio(r, true); });
-  }
-  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-    navigator.mediaDevices.addEventListener('devicechange', () => {
-      if (!$('#sala').hidden) setTimeout(religarSons, 800);
-    });
-  }
-  // Vigia: se algum som ficou pausado com a faixa ainda viva, volta a tocar
-  setInterval(() => {
-    if ($('#sala').hidden || !$('#ativarSom').hidden) return;
-    estado.remotos.forEach((r) => {
-      if (r.audio && r.audio.paused && r.ms.getAudioTracks().some((t) => t.readyState === 'live')) ligarAudio(r, true);
-    });
-  }, 5000);
-
-  function removerRemoto(id, pararDeReceber) {
-    const r = estado.remotos.get(id);
-    if (r) {
-      if (r.audio) { r.audio.srcObject = null; r.audio.remove(); }
-      if (r.tipo === 'tela' && r.avisouTela) aviso(`${nomeDe(r.dono)} parou de compartilhar a tela.`);
-      if (r.tipo === 'p' && r.conectado && !r.avisouSaida) aviso(`${nomeDe(r.dono)} saiu da sala.`);
-      estado.remotos.delete(id);
-    }
-    if (pararDeReceber && estado.sdk) { try { estado.sdk.stopViewing(id); } catch (e) {} }
-    liberarVaga();
-    render();
-    atualizarStatus();
+  // A tela pode chegar um instante antes do nome de quem compartilha
+  function avisarTela(pessoa, tentativas) {
+    if (!estado.nomes.has(pessoa) && tentativas) { setTimeout(() => avisarTela(pessoa, tentativas - 1), 250); return; }
+    if (estado.telaAvisada) aviso(`${nomeDe(pessoa)} começou a compartilhar a tela.`);
   }
 
-  function desconectou({ uuid, streamID }, saiuDaSala) {
-    for (const r of [...estado.remotos.values()]) {
-      const bate = streamID ? r.id === streamID : (uuid && r.uuid === uuid);
-      if (!bate) continue;
-      if (r.tipo !== 'p' || saiuDaSala) {
-        removerRemoto(r.id, true);
-      } else {
-        if (r.conectado && !r.avisouSaida) { r.avisouSaida = true; aviso(`${nomeDe(r.dono)} saiu da sala.`); }
-        r.conectado = false;
+  // O melhor do tipo: de preferência o que está chegando agora, senão a última imagem que ficou
+  function melhor(tipo) {
+    const lista = estado.remotos.filter((r) => r.tipo === tipo && r.atual).sort((a, b) => horaDe(b.id) - horaDe(a.id) || b.canal.nasceu - a.canal.nasceu);
+    return lista.find(vivo) || lista[0] || null;
+  }
+
+  // Qual transmissão deveria estar chegando. null: nenhuma. '': alguma, mas ainda sem nome.
+  function alvoDe(tipo, pessoa) {
+    const dito = estado.dito && estado.dito.dono.slice(0, 8) === pessoa ? estado.dito : null;
+    if (dito && emContato()) return dito[tipo];
+    const lista = [...estado.vistos.values(), ...estado.remotos.filter(recebendo)].filter((v) => v.tipo === tipo && v.pessoa === pessoa).map((v) => v.id);
+    if (dito && dito[tipo]) lista.push(dito[tipo]);
+    const id = lista.filter((x) => !estado.encerrados.has(x)).sort((a, b) => horaDe(b) - horaDe(a))[0];
+    return id || (dito && dito[tipo] === '' ? '' : null);
+  }
+
+  function cuidarDaMidia(tipo, agora) {
+    const meus = estado.remotos.filter((r) => r.tipo === tipo);
+    // Antes do primeiro contato, se só há uma pessoa possível, já pede o que ela transmite
+    const possiveis = new Set([...estado.vistos.values()].map((v) => v.pessoa));
+    const pessoa = estado.parceiro || (possiveis.size === 1 ? [...possiveis][0] : null);
+    const id = pessoa ? alvoDe(tipo, pessoa) : null;
+    if (id === null) {
+      if (tipo === 'tela' && estado.telaAvisada) {
+        estado.telaAvisada = false;
+        aviso(`${nomeDe(pessoa)} parou de compartilhar a tela.`);
+      }
+      meus.forEach(removerRemoto);
+      return;
+    }
+    let doAlvo = meus.filter((r) => r.id === id);
+    if (id && !doAlvo.some(recebendo)) {
+      // Pode já existir uma conexão boa para ela, de um pedido antigo que só agora foi atendido
+      const pronta = [estado.canal, ...estado.velhos].flatMap((c) => conexoesDe(c, 'viewer')).find(({ con }) => con.streamID === id && ligada(con));
+      if (pronta) doAlvo = [...doAlvo, criarRemoto(pronta.canal, id)];
+    }
+    doAlvo.filter(recebendo).forEach((r) => { r.pedidos = 0; r.pedirEm = agora + 5000; aproveitar(r); });
+    if (id && !doAlvo.some((r) => recebendo(r) || podeReviver(conexaoDe(r), agora))) {
+      const canal = estado.canal;
+      if (servidorResponde(canal)) {
+        const r = doAlvo.find((x) => x.canal === canal) || criarRemoto(canal, id);
+        if (agora >= r.pedirEm) pedir(r);
+        // Pediu e ninguém respondeu: a ligação com o servidor pode ter morrido em silêncio
+        if (r.pedidos > (estado.vistos.has(id) ? 2 : 1) && emContato() && !estado.suspeitos.has(id)) { estado.suspeitos.add(id); estado.refazerJa = true; }
       }
     }
-    if (uuid) estado.conexoes.delete(uuid);
-    liberarVaga();
-    render();
-    atualizarStatus();
+    // Conectou mas a imagem não veio (acontece com internet muito ruim): usa o que tiver
+    doAlvo.forEach((r) => { if (r.chegando && !vivo(r) && ligada(r.chegando.con) && agora - r.chegando.em > 6000) usarImagem(r, r.chegando); });
+    const bom = doAlvo.filter(vivo).sort((a, b) => b.canal.nasceu - a.canal.nasceu)[0];
+    estado.remotos.filter((r) => r.tipo === tipo && r !== bom).forEach((r) => {
+      if (bom || (r.id !== id && !r.atual)) removerRemoto(r);
+    });
   }
 
-  // Quando a outra pessoa não tem mais nada conectado, a vaga fica livre
-  function liberarVaga() {
+  function cuidarDaPresenca(agora) {
+    const minhas = estado.remotos.filter((r) => r.tipo === 'p');
+    const boas = minhas.filter(recebendo);
+    boas.forEach((r) => { r.pedidos = 0; r.pedirEm = agora + 5000; });
+    let quero = [];
+    if (!boas.length) {
+      const soParceiro = estado.parceiro && (emContato() || agora - estado.contatoEm < 5000);
+      quero = [...estado.vistos.values()].filter((v) => v.tipo === 'p' && (!soParceiro || v.pessoa === estado.parceiro))
+        .sort((a, b) => b.em - a.em || horaDe(b.id) - horaDe(a.id)).slice(0, 4).map((v) => v.id);
+      const canal = estado.canal;
+      if (servidorResponde(canal)) {
+        quero.forEach((id) => {
+          const r = minhas.find((x) => x.canal === canal && x.id === id) || criarRemoto(canal, id);
+          if (agora >= r.pedirEm && !podeReviver(conexaoDe(r), agora)) pedir(r);
+        });
+      }
+    }
+    // Uma presença basta. As que não conectaram saem; uma que está conectada não é desligada, porque isso derrubaria os dois lados
+    minhas.forEach((r) => {
+      if (!recebendo(r) && !podeReviver(conexaoDe(r), agora) && !(quero.includes(r.id) && r.canal === estado.canal)) removerRemoto(r);
+    });
+  }
+  // Imagem que está chegando por um pedido antigo e que ninguém usa: só gastaria internet
+  function largarSobras() {
+    [estado.canal, ...estado.velhos].forEach((canal) => conexoesDe(canal, 'viewer').forEach(({ con }) => {
+      const s = separarId(con.streamID);
+      if (!s || s.tipo === 'p' || !ligada(con) || estado.remotos.some((r) => r.canal === canal && r.id === con.streamID)) return;
+      try { canal.sdk.stopViewing(con.streamID); } catch (e) {}
+    }));
+  }
+
+  // ---------- Transmissão ----------
+  async function publicar(envio) {
+    fecharCanal(envio.canal);
+    const canal = novoCanal(envio.tipo);
+    canal.id = `${DONO}_${envio.tipo}${Date.now().toString(36)}`;
+    envio.canal = canal;
+    // A captura é sempre a mesma e continua viva quando o canal é trocado, então a reconexão não pede para
+    // escolher a tela de novo. Por isso o canal é fechado com disconnect() e nunca com stopPublishing(), que desliga a captura.
+    if (envio.tipo === 'tela') envio.stream.getTracks().forEach((t) => idsTela.add(t.id));
+    try {
+      await entrarComCanal(canal);
+      await canal.sdk.publish(envio.stream, { streamID: canal.id, label: estado.nome || 'Alguém', media: envio.media });
+      if (canal.fim) return;
+      canal.pronto = true;
+      canal.prontoEm = Date.now();
+      enviarEstado();
+      desenhar();
+    } catch (erro) {
+      if (envio.canal !== canal || canal.fim) return;
+      console.warn('A transmissão não saiu, tentando de novo:', (erro && erro.message) || erro);
+      fecharCanal(canal);
+      envio.falhas++;
+      envio.proxima = Date.now() + recuo(envio.falhas);
+    }
+  }
+  const saindo = (canal) => conexoesDe(canal, 'publisher').some(({ uuid, con }) => {
+    const pessoa = estado.pessoaDoUuid.get(uuid);
+    return ligada(con) && (!pessoa || pessoa === estado.parceiro);
+  });
+  const negociando = (canal) => conexoesDe(canal, 'publisher').some(({ con }) => con.pc && /^(new|connecting)$/.test(con.pc.connectionState));
+
+  function cuidarDoEnvio(envio, agora) {
+    if (!envio.stream) return;
+    const canal = envio.canal, sala = estado.canal;
+    if (canal && saindo(canal)) { envio.okEm = agora; envio.falhas = 0; return; }
+    // A internet daqui caiu e já voltou, mas a ligação desta transmissão com o servidor é de antes: ficou presa
+    const voltei = estado.euCai && !!sala && sala.prontoEm > estado.quedaEm;
+    const presa = voltei && !!canal && (canal.pronto ? canal.prontoEm < estado.quedaEm : canal.nasceu < sala.prontoEm - 500);
+    // A conexão que caiu pode reviver sozinha, e trocar agora jogaria ela fora. Só não espera se a do outro lado já morreu
+    const podeEsperar = !(presa && ((estado.dito && estado.dito.falta.includes(envio.tipo)) || agora - sala.prontoEm > 1500));
+    if (canal && podeEsperar && conexoesDe(canal, 'publisher').some(({ con }) => podeReviver(con, agora))) return;
+    let precisa = presa;
+    if (!canal || canal.fim) precisa = true;                                      // a última tentativa falhou
+    else if (!canal.pronto) precisa = precisa || agora - canal.nasceu > TENTATIVA; // travou tentando
+    else if (canal.semServidor) precisa = true;                                   // ninguém consegue pedir esta transmissão
+    else if (estado.contatoDesde) {
+      // A outra pessoa está aqui e mesmo assim não está recebendo
+      const desde = Math.max(envio.okEm, canal.prontoEm, estado.contatoDesde);
+      const limite = negociando(canal) ? 15000 : envio.okEm && canal.prontoEm < estado.quedaEm ? 3000 : 7000;
+      if (agora - desde > limite + 4000 * Math.min(envio.falhas, 6)) precisa = true;
+    }
+    if (!precisa || agora < envio.proxima) return;
+    if (canal) envio.falhas++;
+    envio.proxima = agora + recuo(envio.falhas);
+    publicar(envio);
+  }
+  function pararEnvio(envio) {
+    const { canal, stream } = envio;
+    if (!stream) return;
+    Object.assign(envio, novoEnvio(envio.tipo));
+    stream.getTracks().forEach((t) => t.stop());
+    enviarEstado();
+    if (canal && !canal.fim) {
+      conexoesDe(canal, 'publisher').forEach(({ con }) => enviarPor(con, { tipo: envio.tipo + '-parou' }));
+      setTimeout(() => fecharCanal(canal), 300);
+    }
+    desenhar();
+  }
+
+  // ---------- Relógio da reconexão ----------
+  function cuidarDoContato(agora) {
+    if (emContato()) {
+      estado.contatoEm = agora;
+      if (!estado.contatoDesde) estado.contatoDesde = agora;
+      if (estado.perdidoEm) {
+        if (agora - estado.perdidoEm > 4000) aviso('A conexão voltou.');
+        estado.perdidoEm = 0;
+        recomecar(0);
+        enviarEstado();
+      }
+      estado.refeitas = 0;
+      return;
+    }
+    estado.contatoDesde = 0;
     if (!estado.parceiro) return;
-    const aindaAqui = [...estado.remotos.values()].some((r) => pessoaDe(r.id) === estado.parceiro && (r.conectado || r.ms.getTracks().length));
-    if (!aindaAqui) estado.parceiro = null;
+    if (!estado.perdidoEm) {
+      estado.perdidoEm = estado.quedaEm = agora;
+      estado.euCai = (!!estado.canal && estado.canal.semServidor) || agora - estado.acordouEm < 30000;
+      if (agora - estado.acordouEm < 30000) estado.refazerJa = true;
+    }
+    if (agora - estado.perdidoEm > DESISTIR) {
+      // Tira a imagem parada da tela. A sala continua aberta e a pessoa volta sozinha quando tiver internet.
+      if (estado.anunciado) estado.sumiu = estado.parceiro;
+      estado.remotos.slice().forEach(removerRemoto);
+      Object.assign(estado, { parceiro: null, dito: null, anunciado: null, telaAvisada: false });
+    }
+  }
+
+  function cuidarDaSala(agora) {
+    if (estado.abrindo) {
+      // Uma tentativa feita durante a queda demora a notar que a internet voltou, porque o sistema espera cada vez mais para
+      // repetir o pedido. Várias curtas notam antes. Uma em cada três é longa, para a internet que está lenta mas não caiu.
+      const limite = estado.abrindo.conectou || estado.falhasSala % 3 === 2 ? TENTATIVA : CURTA;
+      if (agora - estado.abrindo.nasceu > limite) falhouSala(estado.abrindo);
+      return;
+    }
+    const canal = estado.canal;
+    let precisa = !canal || canal.semServidor || estado.refazerJa;
+    // Sem contato: pode ser a outra pessoa, mas pode ser a ligação daqui que morreu sem avisar
+    if (!precisa && estado.perdidoEm) precisa = agora - Math.max(estado.perdidoEm, canal.prontoEm) > REFAZER[Math.min(estado.refeitas, REFAZER.length - 1)];
+    if (!precisa || agora < estado.proximaSala) return;
+    estado.refazerJa = false;
+    abrirCanalDaSala(false);
+  }
+  // Um canal trocado fica enquanto a imagem chegar por ele, enquanto for o único contato ou enquanto puder reviver
+  function soltarVelhos(agora) {
+    estado.velhos = estado.velhos.filter((canal) => {
+      const conexoes = [...conexoesDe(canal, 'viewer'), ...conexoesDe(canal, 'publisher')].map((l) => l.con);
+      const boa = conexoes.some(ligada), recente = agora - canal.trocadoEm < 20000;
+      if (estado.remotos.some((r) => r.canal === canal && r.tipo !== 'p' && recebendo(r))) return true;
+      if (boa && (recente || !linhasCom(estado.parceiro).some((l) => l.canal !== canal && ligada(l.con)))) return true;
+      if (conexoes.some((con) => podeReviver(con, agora)) || (recente && !emContato())) return true;
+      fecharCanal(canal);
+      return false;
+    });
+  }
+
+  let ultimoPasso = Date.now(), passoMarcado = false;
+  function passo() {
+    if (!estado.dentro) return;
+    const agora = Date.now();
+    if (agora - ultimoPasso > 60000) estado.acordouEm = agora; // o computador dormiu: as ligações antigas não valem mais
+    ultimoPasso = agora;
+    try {
+      cuidarDoContato(agora);
+      cuidarDaSala(agora);
+      cuidarDaPresenca(agora);
+      cuidarDaMidia('tela', agora);
+      cuidarDaMidia('cam', agora);
+      largarSobras();
+      cuidarDoEnvio(envios.tela, agora);
+      cuidarDoEnvio(envios.cam, agora);
+      soltarVelhos(agora);
+      varrerConexoes(agora);
+      vigiarSom();
+      if (agora - estadoEnviadoEm > 4000) enviarEstado();
+      desenhar();
+    } catch (erro) { console.error(erro); }
+  }
+  function passoLogo() {
+    if (passoMarcado) return;
+    passoMarcado = true;
+    setTimeout(() => { passoMarcado = false; passo(); }, 50);
+  }
+  // Quem compartilha costuma ficar com esta aba escondida, e o navegador desacelera os timers de aba
+  // escondida (até um por minuto). Os de um worker não são desacelerados, então o relógio roda lá.
+  (function ligarRelogio() {
+    const comum = () => setInterval(passo, 1000);
+    try {
+      const relogio = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000);'], { type: 'text/javascript' })));
+      relogio.onmessage = passo;
+      relogio.onerror = () => { relogio.terminate(); comum(); };
+    } catch (e) { comum(); }
+  })();
+  // A internet voltou, ou a pessoa voltou para a página: tenta já, sem esperar a próxima vez
+  function tentarJa() {
+    if (!estado.dentro) return;
+    if (!emContato() && (estado.parceiro || estado.sumiu)) {
+      estado.proximaSala = 0;
+      estado.refazerJa = true;
+      Object.values(envios).forEach((e) => { e.proxima = 0; });
+    }
+    passoLogo();
+  }
+  addEventListener('online', () => {
+    conexoesVivas.forEach((v, pc) => { if (v.ligou && pc.connectionState === 'failed') { v.recusas = 0; insistir(pc, v); } });
+    tentarJa();
+  });
+
+  // De quem parece ser o problema numa queda: 'eu' se nem o servidor de encontro responde daqui,
+  // 'outro' se daqui o servidor responde e a outra pessoa não aparece, '' enquanto não dá para saber
+  function deQuemE() {
+    const canal = estado.canal;
+    if (navigator.onLine === false || estado.falhasSala || !canal || canal.semServidor) return 'eu';
+    return estado.refeitas && Date.now() - canal.prontoEm > (estado.euCai ? 10000 : 3000) ? 'outro' : '';
   }
 
   // ---------- Desenho da sala ----------
-  const telaAtiva = () => [...estado.remotos.values()].filter((r) => r.tipo === 'tela' && temVideo(r)).pop() || null;
-
-  function render() {
+  function desenhar() {
     if ($('#sala').hidden) return;
-    const remotos = [...estado.remotos.values()];
-    const presenca = remotos.find((r) => r.tipo === 'p' && r.conectado) || null;
-    const cams = remotos.filter((r) => r.tipo === 'cam' && temVideo(r));
-    const tela = telaAtiva();
-    const noPalco = tela || cams[0] || null;
+    const contato = emContato();
+    const tela = melhor('tela'), cam = melhor('cam');
+    const noPalco = tela || cam;
+    const nome = nomeDe(estado.parceiro || estado.sumiu);
+    const quem = contato ? '' : deQuemE();
+    const queda = { eu: 'Sua internet está falhando.', outro: `A internet de ${nome} está falhando.`, '': 'A conexão caiu.' }[quem];
 
     const palco = $('#palcoVideo');
-    const fonte = noPalco ? noPalco.ms : null;
+    const fonte = noPalco ? noPalco.atual.ms : null;
     if (palco.srcObject !== fonte) palco.srcObject = fonte;
     palco.hidden = !noPalco;
+    const parado = !!noPalco && !vivo(noPalco);
+    palco.classList.toggle('parado', parado);
+    $('#reconectando').hidden = !parado;
+    if (parado) escrever('#reconectandoTexto', `${queda} Reconectando...`);
     $('#palcoNome').hidden = !noPalco || noPalco.tipo !== 'cam';
-    if (noPalco) $('#palcoNome').textContent = nomeDe(noPalco.dono);
+    if (noPalco) escrever('#palcoNome', nomeDe(noPalco.pessoa));
 
     $('#vazio').hidden = !!noPalco;
     if (!noPalco) {
-      const detalhe = $('#vazioDetalhe');
-      if (!estado.conectadoAoServidor) {
-        if (!$('#status').classList.contains('erro')) $('#vazioTexto').textContent = 'Conectando...';
-        detalhe.hidden = true;
-        $('#btnCopiarVazio').hidden = true;
-      } else if (presenca) {
-        $('#vazioTexto').textContent = `${nomeDe(presenca.dono)} está na sala.`;
-        detalhe.textContent = 'Liguem a câmera ou compartilhem a tela.';
-        detalhe.hidden = false;
-        $('#btnCopiarVazio').hidden = true;
-      } else {
-        $('#vazioTexto').textContent = 'Esperando a outra pessoa entrar.';
-        detalhe.textContent = 'Copie o link e mande para a outra pessoa.';
-        detalhe.hidden = false;
-        $('#btnCopiarVazio').hidden = false;
-      }
+      let titulo = 'Esperando a outra pessoa entrar.', detalhe = 'Copie o link e mande para a outra pessoa.', copiar = true;
+      const transmite = estado.dito && (estado.dito.tela !== null || estado.dito.cam !== null);
+      if (contato) { titulo = `${nome} está na sala.`; detalhe = transmite ? 'Recebendo a imagem...' : 'Liguem a câmera ou compartilhem a tela.'; copiar = false; }
+      else if (quem === 'eu' || (estado.perdidoEm && estado.parceiro)) { titulo = queda; detalhe = 'Reconectando sozinho, não precisa fazer nada.'; copiar = false; }
+      else if (estado.sumiu) { titulo = `${nome} está sem conexão.`; detalhe = 'Quando a internet voltar, reconecta sozinho.'; }
+      escrever('#vazioTexto', titulo);
+      escrever('#vazioDetalhe', detalhe);
+      $('#vazioDetalhe').hidden = false;
+      $('#btnCopiarVazio').hidden = !copiar;
     }
+
+    if (contato) mostrarStatus(`Conectado com ${nome}${estado.rota}`, 'ok');
+    else if (quem === 'eu' || (estado.perdidoEm && estado.parceiro)) mostrarStatus(`${queda} Reconectando...`, 'erro');
+    else mostrarStatus('Na sala, esperando a outra pessoa', '');
 
     // Miniaturas: câmera da outra pessoa quando a tela está no palco, e a sua
     const quero = [];
-    cams.filter((c) => c !== noPalco).forEach((c) => quero.push({ chave: c.id, ms: c.ms, nome: nomeDe(c.dono), eu: false }));
-    if (estado.cam) quero.push({ chave: 'eu', ms: estado.cam, nome: 'Você', eu: true });
+    if (cam && cam !== noPalco) quero.push({ chave: 'cam', ms: cam.atual.ms, nome: nomeDe(cam.pessoa), eu: false, parado: !vivo(cam) });
+    if (envios.cam.stream) quero.push({ chave: 'eu', ms: envios.cam.stream, nome: 'Você', eu: true });
     const caixa = $('#miniaturas');
     const existentes = new Map([...caixa.children].map((n) => [n.dataset.chave, n]));
     quero.forEach((q, i) => {
@@ -748,118 +1296,151 @@
         n.dataset.chave = q.chave;
         const v = document.createElement('video');
         v.autoplay = true; v.muted = true; v.playsInline = true;
-        const nome = document.createElement('span'); nome.className = 'nome';
-        n.append(v, nome);
+        const rotulo = document.createElement('span'); rotulo.className = 'nome';
+        n.append(v, rotulo);
       }
       const v = n.querySelector('video');
       if (v.srcObject !== q.ms) v.srcObject = q.ms;
       n.querySelector('.nome').textContent = q.nome;
+      n.classList.toggle('parado', !!q.parado);
       if (caixa.children[i] !== n) caixa.insertBefore(n, caixa.children[i] || null);
       existentes.delete(q.chave);
     });
     existentes.forEach((n) => { const v = n.querySelector('video'); if (v) v.srcObject = null; n.remove(); });
 
+    // Câmera flutuante: acompanha a imagem nova depois de uma reconexão
+    if (document.pictureInPictureElement && cam && $('#pipVideo').srcObject !== cam.atual.ms) {
+      $('#pipVideo').srcObject = cam.atual.ms;
+      $('#pipVideo').play().catch(() => {});
+    }
+
+    // Som da tela
+    const faixa = tela ? tela.atual.som : null;
+    if (faixa !== faixaDoSom()) tocarSom(faixa);
+
     // Barra
-    const camLigada = !!estado.cam;
+    const camLigada = !!envios.cam.stream;
     $('#btnCam').setAttribute('aria-pressed', String(camLigada));
     $('#btnCam').classList.toggle('ligado', camLigada);
-    $('#btnCamTexto').textContent = camLigada ? 'Desligar câmera' : 'Ligar câmera';
-    $('#grupoVolTela').hidden = !remotos.some((r) => r.tipo === 'tela');
-    $('#btnFlutuar').hidden = !(document.pictureInPictureEnabled && (cams.length || document.pictureInPictureElement));
-    const compartilhando = !!estado.sdkTela;
+    escrever('#btnCamTexto', camLigada ? 'Desligar câmera' : 'Ligar câmera');
+    $('#grupoVolTela').hidden = !faixa;
+    $('#btnFlutuar').hidden = !(document.pictureInPictureEnabled && (cam || document.pictureInPictureElement));
+    const compartilhando = !!envios.tela.stream;
     $('#btnTela').classList.toggle('ativo', compartilhando);
-    $('#btnTelaTexto').textContent = compartilhando ? 'Parar de compartilhar' : 'Compartilhar tela';
+    escrever('#btnTelaTexto', compartilhando ? 'Parar de compartilhar' : 'Compartilhar tela');
     $('#compartilhando').hidden = !compartilhando;
-    if (!tela) $('#qualidade').hidden = true;
+    if (compartilhando) {
+      const caiu = estado.perdidoEm || estado.sumiu || (contato && envios.tela.okEm && !saindo(envios.tela.canal));
+      const { texto, ok } = envios.tela.som || { texto: '', ok: true };
+      escrever('#compartilhandoForte', caiu ? `${queda} ` : 'Você está compartilhando a tela. ');
+      escrever('#compartilhandoTexto', caiu ? 'Sua tela volta sozinha, não precisa compartilhar de novo.' : texto);
+      $('#compartilhando').classList.toggle('atencao', !!caiu || !ok);
+    }
+    if (!tela || !vivo(tela)) $('#qualidade').hidden = true;
 
     // Quando a tela da outra pessoa começa ou termina, recomeça a contagem para esconder os controles
-    const assistindo = !!(document.fullscreenElement || tela);
+    const assistindo = !!(emTelaCheia() || tela);
     if (assistindo !== estado.assistindo) { estado.assistindo = assistindo; acordar(); }
   }
 
-  // ---------- Status da conexão ----------
-  async function atualizarStatus() {
-    if (!estado.sdk || !estado.conectadoAoServidor) return;
-    const presenca = [...estado.remotos.values()].find((r) => r.tipo === 'p' && r.conectado && r.uuid);
-    if (!presenca) { mostrarStatus('Na sala, esperando a outra pessoa', ''); return; }
-    let rota = '';
+  // Se a conexão é direta ou passa por um relay
+  setInterval(async () => {
+    const linha = estado.parceiro && linhasCom(estado.parceiro).find(({ con }) => ligada(con));
+    if (!linha) { estado.rota = ''; return; }
     try {
-      const q = await estado.sdk.getPeerQuality(presenca.uuid);
-      if (q) rota = q.relayed ? ', via relay (criptografado)' : ', direto (P2P)';
+      const q = await linha.canal.sdk.getPeerQuality(linha.uuid);
+      if (q && q.relayed !== null) estado.rota = q.relayed ? ', via relay (criptografado)' : ', direto (P2P)';
     } catch (e) { /* sem estatística ainda */ }
-    mostrarStatus(`Conectado com ${nomeDe(presenca.dono)}${rota}`, 'ok');
-  }
-  setInterval(atualizarStatus, 4000);
+  }, 4000);
 
   let medida = null;
-  async function atualizarQualidade() {
-    const tela = telaAtiva();
+  setInterval(async () => {
+    const tela = melhor('tela');
     const tag = $('#qualidade');
-    if (!tela || !tela.uuid) { tag.hidden = true; medida = null; return; }
-    const conexao = estado.conexoes.get(tela.uuid);
-    if (!conexao || !conexao.pc) return;
-    let v = null;
+    if (!tela || !vivo(tela)) { tag.hidden = true; medida = null; somMedido = null; return; }
+    const con = tela.atual.con;
+    let v = null, a = null;
     try {
-      (await conexao.pc.getStats()).forEach((s) => { if (s.type === 'inbound-rtp' && s.kind === 'video') v = s; });
+      (await con.pc.getStats()).forEach((s) => { if (s.type !== 'inbound-rtp') return; if (s.kind === 'video') v = s; else if (s.kind === 'audio') a = s; });
     } catch (e) { return; }
+    conferirSom(con, a);
     if (!v) return;
     let mbps = null;
-    if (medida && medida.id === tela.id && v.timestamp > medida.t) mbps = ((v.bytesReceived - medida.b) * 8) / ((v.timestamp - medida.t) / 1000) / 1e6;
-    medida = { id: tela.id, b: v.bytesReceived, t: v.timestamp };
+    if (medida && medida.con === con && v.timestamp > medida.t) mbps = ((v.bytesReceived - medida.b) * 8) / ((v.timestamp - medida.t) / 1000) / 1e6;
+    medida = { con, b: v.bytesReceived, t: v.timestamp };
     const partes = [];
     if (v.frameWidth) partes.push(`${v.frameWidth}x${v.frameHeight}`);
     if (v.framesPerSecond) partes.push(`${Math.round(v.framesPerSecond)} fps`);
     if (mbps !== null) partes.push(`${mbps.toFixed(1).replace('.', ',')} Mbps`);
     tag.textContent = 'Recebendo ' + partes.join(', ');
     tag.hidden = !partes.length;
+  }, 2000);
+
+  // ---------- Som da tela ----------
+  const faixaDoSom = () => { const ms = $('#somTela').srcObject; return ms ? ms.getAudioTracks()[0] || null : null; };
+  function tocarSom(faixa) {
+    const som = $('#somTela');
+    som.srcObject = null;
+    if (!faixa) { $('#ativarSom').hidden = true; return; }
+    som.srcObject = new MediaStream([faixa]);
+    aplicarVolume();
+    const p = som.play();
+    if (p) p.then(() => { $('#ativarSom').hidden = true; }, (erro) => { if (erro && erro.name === 'NotAllowedError') $('#ativarSom').hidden = false; });
   }
-  setInterval(atualizarQualidade, 2000);
+  // Religa o som: quando a saída muda (fone, monitor que apagou) ou quando a pessoa volta depois de um tempo
+  const religarSom = () => { const faixa = faixaDoSom(); if (faixa) tocarSom(faixa); };
+  function vigiarSom() {
+    const som = $('#somTela'), faixa = faixaDoSom();
+    if (faixa && som.paused && faixa.readyState === 'live' && $('#ativarSom').hidden) religarSom();
+  }
+  // O navegador pode parar de tocar sem avisar (o monitor apagou, o driver de som reiniciou): o som continua
+  // chegando pela internet, mas nenhuma amostra é tocada. Duas conferências seguidas assim, religa.
+  let somMedido = null, somCalado = 0, religadoEm = 0;
+  function conferirSom(con, a) {
+    const antes = somMedido, som = $('#somTela');
+    somMedido = a && typeof a.totalSamplesReceived === 'number' ? { con, chegou: a.packetsReceived, tocou: a.totalSamplesReceived } : null;
+    if (!antes || !somMedido || antes.con !== con || som.paused || !faixaDoSom()) { somCalado = 0; return; }
+    somCalado = somMedido.chegou - antes.chegou > 20 && somMedido.tocou === antes.tocou ? somCalado + 1 : 0;
+    if (somCalado < 2 || Date.now() - religadoEm < 8000) return;
+    somCalado = 0;
+    religadoEm = Date.now();
+    religarSom();
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', () => { if (estado.dentro) setTimeout(religarSom, 800); });
+  }
+  function aplicarVolume() {
+    const som = $('#somTela'), barra = $('#volTela'), botao = $('#btnMudo');
+    som.volume = estado.volTela;
+    som.muted = estado.mudo;
+    const mostra = estado.mudo ? 0 : estado.volTela;
+    barra.value = mostra;
+    barra.style.setProperty('--cheio', mostra * 100 + '%');
+    $('#grupoVolTela').classList.toggle('mudo', estado.mudo);
+    botao.title = estado.mudo ? 'Ligar o som' : 'Tirar o som';
+    botao.setAttribute('aria-label', botao.title);
+  }
 
   // ---------- Câmera ----------
   async function alternarCamera() {
-    if (estado.cam || estado.sdkCam) { await desligarCamera(); return; }
+    const envio = envios.cam;
+    if (envio.stream) { pararEnvio(envio); return; }
     const botao = $('#btnCam');
     botao.disabled = true;
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } }, audio: false });
     } catch (erro) {
-      botao.disabled = false;
       aviso('A câmera não abriu. Libere no cadeado ao lado do endereço ou feche outro programa que esteja usando a câmera.', 'atencao');
       return;
-    }
-    estado.cam = stream;
-    stream.getVideoTracks()[0].addEventListener('ended', () => desligarCamera(), { once: true });
-    botao.disabled = false;
-    render();
-    const sdk = novoSdk();
-    estado.sdkCam = sdk;
-    try {
-      await sdk.connect();
-      await sdk.joinRoom({ room: estado.sala });
-      if (estado.sdkCam !== sdk) return;
-      await sdk.publish(stream, {
-        streamID: `${DONO}_cam${Date.now().toString(36)}`,
-        label: estado.nome || 'Alguém',
-        media: { video: { maxBitrate: KBPS_CAMERA } },
-      });
-    } catch (erro) {
-      console.error(erro);
-      if (estado.sdkCam === sdk) { aviso('Não deu para enviar a câmera. Tente de novo.', 'atencao'); desligarCamera(); }
-    }
-  }
-
-  async function desligarCamera() {
-    const sdk = estado.sdkCam, stream = estado.cam;
-    estado.sdkCam = null;
-    estado.cam = null;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    render();
-    if (!sdk) return;
-    try { sdk.sendData({ app: APP, tipo: 'cam-parou' }); } catch (e) {}
-    await espera(300);
-    try { sdk.stopPublishing(); } catch (e) {}
-    try { await sdk.disconnect(); } catch (e) {}
+    } finally { botao.disabled = false; }
+    if (!estado.dentro) { stream.getTracks().forEach((t) => t.stop()); return; }
+    envio.stream = stream;
+    envio.media = { video: { maxBitrate: KBPS_CAMERA } };
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (envio.stream === stream) pararEnvio(envio); }, { once: true });
+    enviarEstado();
+    publicar(envio);
+    desenhar();
   }
 
   // ---------- Compartilhar a tela ----------
@@ -874,7 +1455,7 @@
         suppressLocalAudioPlayback: false,
       },
       systemAudio: 'include',
-      windowAudio: 'window',
+      windowAudio: 'window',               // ao escolher uma janela, vai só o som daquele programa
       selfBrowserSurface: 'exclude',
       surfaceSwitching: 'include',
       monitorTypeSurfaces: 'include',
@@ -896,82 +1477,44 @@
       aviso('Não deu para capturar a tela: ' + ((erro && erro.message) || erro), 'atencao');
       return;
     }
+    const envio = envios.tela;
+    if (!estado.dentro || envio.stream) { stream.getTracks().forEach((t) => t.stop()); return; }
     const video = stream.getVideoTracks()[0];
     const som = stream.getAudioTracks()[0] || null;
     try { video.contentHint = modo === 'detail' ? 'detail' : 'motion'; } catch (e) {}
     if (som) { try { som.contentHint = 'music'; } catch (e) {} }
-    idsTela.clear();
-    stream.getTracks().forEach((t) => idsTela.add(t.id));
-    estado.tela = stream;
-    video.addEventListener('ended', () => pararTela(), { once: true });
-    descreverSom(video, som);
-
-    const sdk = novoSdk();
-    estado.sdkTela = sdk;
-    render();
-    try {
-      await sdk.connect();
-      await sdk.joinRoom({ room: estado.sala });
-      if (estado.sdkTela !== sdk) return;
-      await sdk.publish(stream, {
-        streamID: `${DONO}_tela${Date.now().toString(36)}`,
-        label: estado.nome || 'Alguém',
-        media: { video: { maxBitrate: q.kbps }, audio: { maxBitrate: KBPS_SOM_TELA } },
-      });
-    } catch (erro) {
-      console.error(erro);
-      if (estado.sdkTela === sdk) {
-        aviso('Não deu para enviar a tela. Tente de novo.', 'atencao');
-        pararTela();
-      }
+    envio.stream = stream;
+    envio.media = { video: { maxBitrate: q.kbps }, audio: { maxBitrate: KBPS_SOM_TELA } };
+    envio.som = descreverSom(video, som);
+    video.addEventListener('ended', () => { if (envio.stream === stream) pararEnvio(envio); }, { once: true });
+    if (som) {
+      som.addEventListener('ended', () => {
+        if (envio.stream !== stream) return;
+        envio.som = { ok: false, texto: 'O som parou de ir junto. Pare e compartilhe de novo.' };
+        desenhar();
+      }, { once: true });
     }
+    enviarEstado();
+    publicar(envio);
+    desenhar();
   }
 
   function descreverSom(video, som) {
-    const caixa = $('#compartilhando');
     const superficie = (video.getSettings && video.getSettings().displaySurface) || '';
-    let texto, ok = true;
-    if (!som) {
-      ok = false;
-      texto = 'Sem som. Pare e compartilhe de novo ligando a opção de áudio na janela do Chrome.';
-    } else if (superficie === 'browser') {
-      texto = 'O som da aba vai junto.';
-    } else if (som.getSettings && som.getSettings().restrictOwnAudio === true) {
-      texto = 'O som do computador vai junto, menos o do Chrome.';
-    } else if (superficie === 'window') {
-      texto = 'O som da janela vai junto.';
-    } else {
-      ok = false;
-      texto = 'O som do computador vai junto, inclusive o desta página. Atualize o Chrome para tirar esse som.';
-    }
-    caixa.replaceChildren();
-    const forte = document.createElement('strong');
-    forte.textContent = 'Você está compartilhando a tela. ';
-    caixa.append(forte, document.createTextNode(texto));
-    caixa.classList.toggle('atencao', !ok);
-  }
-
-  async function pararTela() {
-    const sdk = estado.sdkTela, stream = estado.tela;
-    estado.sdkTela = null;
-    estado.tela = null;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    idsTela.clear();
-    render();
-    if (!sdk) return;
-    try { sdk.sendData({ app: APP, tipo: 'tela-parou' }); } catch (e) {}
-    await espera(300);
-    try { sdk.stopPublishing(); } catch (e) {}
-    try { await sdk.disconnect(); } catch (e) {}
+    if (!som) return { ok: false, texto: ehChromium() ? 'Sem som. Pare e compartilhe de novo ligando a opção de áudio na janela do Chrome.' : 'Sem som: este navegador não manda o som da tela. Para ir junto, compartilhe pelo Google Chrome.' };
+    if (superficie === 'browser') return { ok: true, texto: 'O som da aba vai junto.' };
+    if (superficie === 'window') return { ok: true, texto: 'O som da janela vai junto.' };
+    if (som.getSettings && som.getSettings().restrictOwnAudio === true) return { ok: true, texto: 'O som do computador vai junto, menos o do Chrome.' };
+    return { ok: false, texto: 'O som do computador vai junto, inclusive o desta página. Atualize o Chrome para tirar esse som.' };
   }
 
   // ---------- Controles ----------
   async function flutuar() {
     if (document.pictureInPictureElement) { try { await document.exitPictureInPicture(); } catch (e) {} return; }
-    const cam = [...estado.remotos.values()].find((r) => r.tipo === 'cam' && temVideo(r));
+    const cam = melhor('cam');
     if (!cam) { aviso('A câmera da outra pessoa está desligada.'); return; }
     const v = $('#pipVideo');
-    if (v.srcObject !== cam.ms) v.srcObject = cam.ms;
+    if (v.srcObject !== cam.atual.ms) v.srcObject = cam.atual.ms;
     try {
       await v.play();
       await v.requestPictureInPicture();
@@ -998,24 +1541,70 @@
     if ($('#sala').hidden) return;
     if (document.visibilityState === 'hidden') { escondidaDesde = Date.now(); return; }
     manterTelaAcesa();
-    if (escondidaDesde && Date.now() - escondidaDesde > 60000) religarSons();
+    if (escondidaDesde && Date.now() - escondidaDesde > 60000) religarSom();
     escondidaDesde = 0;
+    tentarJa();
   });
 
-  let timerOcioso = null, mouseNaBarra = false;
-  function acordar() {
+  // ---------- Tela cheia ----------
+  const emTelaCheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  // No iPhone só o vídeo pode ir para tela cheia, com os controles do próprio iPhone
+  const podeTelaCheia = () => { const s = $('#sala'); return !!(s.requestFullscreen || s.webkitRequestFullscreen || $('#palcoVideo').webkitEnterFullscreen); };
+  async function alternarTelaCheia() {
     const sala = $('#sala');
-    sala.classList.remove('ocioso');
-    clearTimeout(timerOcioso);
-    timerOcioso = setTimeout(() => {
-      const assistindo = !!(document.fullscreenElement || telaAtiva());
-      const ocupado = mouseNaBarra || $('#dlgTela').open || $('#barra').contains(document.activeElement);
-      if (assistindo && !ocupado) sala.classList.add('ocioso');
-    }, 3500);
+    try {
+      if (emTelaCheia()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (sala.requestFullscreen) await sala.requestFullscreen();
+      else if (sala.webkitRequestFullscreen) sala.webkitRequestFullscreen();
+      else $('#palcoVideo').webkitEnterFullscreen();
+    } catch (e) { /* o navegador não deixou */ }
+  }
+  function mudouTelaCheia() {
+    const cheia = emTelaCheia(), botao = $('#btnCheia');
+    $('#sala').classList.toggle('cheia', cheia);
+    botao.title = cheia ? 'Sair da tela cheia' : 'Tela cheia';
+    botao.setAttribute('aria-label', botao.title);
+    mouseNaBarra = false;
+    $('#barra').classList.remove('mouse-em-cima');
+    desenhar();
+    acordar();
   }
 
+  // ---------- Controles somem quando ninguém mexe ----------
+  let timerOcioso = null, mouseNaBarra = false, apertando = false, ultimoLugar = '', soAcordou = false;
+  function acordar() {
+    $('#sala').classList.remove('ocioso');
+    clearTimeout(timerOcioso);
+    timerOcioso = setTimeout(adormecer, emTelaCheia() ? 2500 : 3500);
+  }
+  function adormecer() {
+    if ($('#sala').hidden || !(emTelaCheia() || melhor('tela'))) return;
+    // Em janela, o mouse parado em cima dos controles segura eles na tela. Em tela cheia, não.
+    const foco = $('#barra').contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    if (apertando || foco || $('#dlgTela').open || (mouseNaBarra && !emTelaCheia())) { acordar(); return; }
+    $('#sala').classList.add('ocioso');
+  }
+  function mexeu(e) {
+    // Ao esconder o cursor, o navegador manda um "mousemove" sem o mouse ter andado
+    if (e.type === 'mousemove') {
+      const lugar = e.screenX + ',' + e.screenY;
+      if (lugar === ultimoLugar) return;
+      ultimoLugar = lugar;
+    }
+    if (e.type === 'keydown') soAcordou = false;
+    if (e.type === 'pointerdown') {
+      apertando = true;
+      soAcordou = e.pointerType !== 'mouse' && $('#sala').classList.contains('ocioso');
+    }
+    acordar();
+  }
+  const soltou = () => { apertando = false; };
+
   async function sair() {
-    await sairDoServidor();
+    if (estado.parceiro) linhasCom(estado.parceiro).forEach(({ con }) => enviarPor(con, { tipo: 'saiu', dono: DONO }));
+    await espera(150);
+    largarTudo();
+    await espera(150);
     location.reload();
   }
 
@@ -1024,7 +1613,7 @@
   $('#btnCopiarVazio').addEventListener('click', copiarLink);
   $('#btnLink').addEventListener('click', copiarLink);
   $('#btnCam').addEventListener('click', alternarCamera);
-  $('#btnTela').addEventListener('click', () => { if (estado.sdkTela) pararTela(); else $('#dlgTela').showModal(); });
+  $('#btnTela').addEventListener('click', () => { if (envios.tela.stream) pararEnvio(envios.tela); else $('#dlgTela').showModal(); });
   $('#formTela').addEventListener('submit', (e) => {
     if (!e.submitter || e.submitter.value !== 'ok') return;
     guardar('qualidade', $('#selQualidade').value);
@@ -1032,30 +1621,43 @@
     compartilharTela($('#selQualidade').value, $('#selModo').value);
   });
   $('#volTela').addEventListener('input', (e) => {
-    estado.volTela = Number(e.target.value);
-    guardar('volTela', e.target.value);
-    estado.remotos.forEach((r) => { if (r.audio) r.audio.volume = estado.volTela; });
+    const v = Number(e.target.value);
+    estado.mudo = v === 0;
+    if (v) estado.volTela = v;
+    aplicarVolume();
   });
+  // Ao soltar: guarda o volume. O zero não é guardado, para o som voltar no volume de antes e não começar mudo na próxima vez
+  $('#volTela').addEventListener('change', (e) => {
+    if (Number(e.target.value)) guardar('volTela', e.target.value);
+    else { estado.volTela = Number(lerGuardado('volTela', '1')) || 1; aplicarVolume(); }
+  });
+  $('#btnMudo').addEventListener('click', () => { estado.mudo = !estado.mudo; aplicarVolume(); });
   $('#btnFlutuar').addEventListener('click', flutuar);
-  $('#pipVideo').addEventListener('leavepictureinpicture', render);
-  $('#pipVideo').addEventListener('enterpictureinpicture', render);
-  $('#btnCheia').addEventListener('click', () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else $('#sala').requestFullscreen().catch(() => {});
-  });
-  $('#ativarSom').addEventListener('click', () => {
-    $('#ativarSom').hidden = true;
-    religarSons();
-  });
+  $('#pipVideo').addEventListener('leavepictureinpicture', desenhar);
+  $('#pipVideo').addEventListener('enterpictureinpicture', desenhar);
+  $('#btnCheia').addEventListener('click', alternarTelaCheia);
+  $('#ativarSom').addEventListener('click', () => { $('#ativarSom').hidden = true; religarSom(); });
   $('#btnSair').addEventListener('click', sair);
-  $('#barra').addEventListener('mouseenter', () => { mouseNaBarra = true; });
-  $('#barra').addEventListener('mouseleave', () => { mouseNaBarra = false; acordar(); });
-  ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, acordar, { passive: true }));
-  document.addEventListener('fullscreenchange', acordar);
-  addEventListener('hashchange', () => { if ($('#sala').hidden) iniciar(); });
+
+  // No celular, o toque que mostra os controles não aciona o botão que estava escondido embaixo do dedo
+  $('#barra').addEventListener('click', (e) => { if (soAcordou) { e.stopPropagation(); e.preventDefault(); } }, true);
+  $('#barra').addEventListener('mouseenter', () => { mouseNaBarra = true; $('#barra').classList.add('mouse-em-cima'); });
+  $('#barra').addEventListener('mouseleave', () => { mouseNaBarra = false; $('#barra').classList.remove('mouse-em-cima'); acordar(); });
+  // Depois de um clique com o mouse o botão não fica com o foco, senão os controles não somem mais
+  $('#barra').addEventListener('click', (e) => { if (e.detail > 0 && $('#barra').contains(document.activeElement)) document.activeElement.blur(); });
+  ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, mexeu, { passive: true }));
+  ['pointerup', 'pointercancel', 'blur'].forEach((ev) => addEventListener(ev, soltou));
+  // O mouse saiu da janela (foi para outro monitor, por exemplo)
+  document.documentElement.addEventListener('mouseleave', () => { ultimoLugar = ''; mouseNaBarra = false; adormecer(); });
+  document.addEventListener('fullscreenchange', mudouTelaCheia);
+  document.addEventListener('webkitfullscreenchange', mudouTelaCheia);
+  addEventListener('hashchange', () => { if ($('#sala').hidden && !estado.abrindo) iniciar(); });
   addEventListener('pagehide', () => {
-    [estado.sdkTela, estado.sdkCam, estado.sdk].forEach((sdk) => { try { if (sdk) sdk.disconnect(); } catch (e) {} });
+    if (!estado.dentro) return;
+    if (estado.parceiro) linhasCom(estado.parceiro).forEach(({ con }) => enviarPor(con, { tipo: 'saiu', dono: DONO }));
+    largarTudo();
   });
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
   iniciar();
 })();
